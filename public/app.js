@@ -20,15 +20,15 @@ function thumbs(p){
   return '<div class="thumbs">'+p.videos.map(v=>'<button class="tile" data-channel="'+escapeText(p.id)+'" data-video="'+escapeText(v.id)+'" aria-label="영상 상세 '+date(v.date)+'"><img loading="lazy" alt="" src="'+image(v.image)+'"><span>조회 '+num(v.views)+'<br>'+date(v.date)+'</span></button>').join('')+'</div>'
 }
 function cards(rows){
-  return rows.map(p=>'<section class="panel"><div class="person">'+profile(p,true)+'<button class="right" data-channel="'+escapeText(p.id)+'">채널 상세</button></div>'+
+  return rows.map(p=>'<section class="panel"><div class="person yprofile">'+pickButton(p)+profile(p,true)+'<div class="yactions">'+saveButton(p)+'<button class="primary" data-channel="'+escapeText(p.id)+'">채널 상세</button></div></div>'+
     stats([['구독자',num(p.subscribers)],['누적 조회수',num(p.views)],['공개 영상',num(p.total)],['최근 게시일',date(p.latest)],...(p.sample!=null?[['광고 표시 / 수집 영상',num(p.paidCount)+' / '+num(p.sample)]]:[])])+thumbs(p)+'</section>').join('')
 }
 function table(rows, offset){
-  return '<div class="scroll panel"><table><thead><tr><th>#</th><th>크리에이터</th><th>구독자</th><th>누적 조회수</th><th>공개 영상</th><th>최근 게시일</th></tr></thead><tbody>'+
-    rows.map((p,i)=>'<tr><td>'+(offset+i+1)+'</td><td>'+profile(p,true)+'</td><td>'+num(p.subscribers)+'</td><td>'+num(p.views)+'</td><td>'+num(p.total)+'</td><td>'+date(p.latest)+'</td></tr>').join('')+'</tbody></table></div>'
+  return '<div class="scroll panel"><table><thead><tr><th>'+(active.section==='home'?'#':'비교')+'</th><th>크리에이터</th><th>구독자</th><th>누적 조회수</th><th>공개 영상</th><th>최근 게시일</th></tr></thead><tbody>'+
+    rows.map((p,i)=>'<tr><td>'+(active.section==='home'?offset+i+1:pickButton(p))+'</td><td><div class="tableperson">'+profile(p,true)+saveButton(p)+'</div></td><td>'+num(p.subscribers)+'</td><td>'+num(p.views)+'</td><td>'+num(p.total)+'</td><td>'+date(p.latest)+'</td></tr>').join('')+'</tbody></table></div>'
 }
 function ads(rows){
-  return '<div class="ads">'+rows.map(v=>'<button class="ad" data-channel="'+escapeText(v.channel_id)+'" data-video="'+escapeText(v.id)+'"><img loading="lazy" src="'+image(v.image)+'" alt=""><div><strong>'+escapeText(v.name)+'</strong><small>'+escapeText(v.author)+' · 조회 '+num(v.views)+' · '+date(v.date)+'</small></div></button>').join('')+'</div>'
+  return '<div class="ads">'+rows.map(v=>'<button class="ad" data-channel="'+escapeText(v.channel_id)+'" data-video="'+escapeText(v.id)+'"><span class="admark">광고 표시</span><img loading="lazy" src="'+image(v.image)+'" alt=""><div><strong>'+escapeText(v.name)+'</strong><small>'+escapeText(v.author)+' · 조회 '+num(v.views)+' · '+date(v.date)+'</small></div></button>').join('')+'</div>'
 }
 let active, requestId=0, currentDetail, detailId=0
 async function read(params){
@@ -60,6 +60,7 @@ async function render(){
     $(id).value=home?'':params.get(name)||''
     active[name]=$(id).value
   }
+  extra(!!(active.min||active.days))
   document.body.classList.toggle('home',home)
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+section))
   $('title').textContent=home?'크리에이터 검색':labels[section]
@@ -77,12 +78,12 @@ async function render(){
     const options=library?[['recent','최신순'],['views','조회수순']]:[['subs','구독자순'],['recent','최근 게시순'],['views','누적 조회수순']]
     const control='<select class="right" id="sort" aria-label="정렬">'+options.map(([k,v])=>'<option value="'+k+'" '+(active.order===k?'selected':'')+'>'+v+'</option>').join('')+'</select>'
     const title=home?'<h2>인기 크리에이터</h2><small>구독자 기준 상위 5개</small><a class="right link" href="#channels">전체 '+num(count)+'개 보기 →</a>':
-      '<h2>'+num(count)+(library?'개 광고 표시 영상':'개 채널')+'</h2>'+control+(library?'':'<button id="toggle">'+(active.view==='table'?'카드 보기':'표 보기')+'</button>')
+      '<h2>'+num(count)+(library?'개 광고 표시 영상':'개 채널')+'</h2>'+control+(library?'':'<div class="views"><button data-view="cards" aria-pressed="'+(active.view==='cards')+'">▦ 카드</button><button data-view="table" aria-pressed="'+(active.view==='table')+'">☷ 표</button></div>')
     const body=rows.length?(library?ads(rows):home||active.view==='table'?table(rows,home?0:(page-1)*size):cards(rows)):'<div class="panel">조건에 맞는 결과가 없습니다.</div>'
     const pager=home||pages<=1?'':'<div class="pager"><button data-page="'+(page-1)+'" '+(page<=1?'disabled':'')+'>이전</button>'+page+' / '+pages+'<button data-page="'+(page+1)+'" '+(page>=pages?'disabled':'')+'>다음</button></div>'
     $('result').innerHTML='<div class="row">'+title+'</div>'+body+pager
     if($('sort')) $('sort').onchange=e=>change({order:e.target.value,page:1})
-    if($('toggle')) $('toggle').onclick=()=>change({view:active.view==='table'?'cards':'table'})
+    document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>change({view:b.dataset.view}))
   }catch(e){
     if(serial===requestId)$('result').innerHTML='<section class="panel">'+escapeText(e.message)+' <button id="retry">다시 시도</button></section>'
   }
@@ -101,7 +102,7 @@ function displayDetail(p,video){
   const summary=v?'<img class="cover" alt="" src="'+image(v.image)+'"><h2>'+escapeText(v.name)+'</h2>'+
     stats([['게시일',date(v.date)],['조회수',num(v.views)],['좋아요',num(v.likes)],['댓글',num(v.comments)],['유료 광고 표시',v.paid===true?'표시됨':v.paid===false?'표시 없음':'미확인']])+'<button data-channel="'+escapeText(p.id)+'">채널 상세 보기</button>':
     stats([['구독자',num(p.subscribers)],['누적 조회수',num(p.views)],['공개 영상',num(p.total)],['개설일',date(p.created)]])+'<small>최근 수집 '+date(p.updated)+'</small>'
-  $('content').innerHTML=profile(p)+'<div class="row">'+email+'</div>'+summary+analysisPanel(p)
+  $('content').innerHTML='<div class="tableperson">'+profile(p)+saveButton(p)+'</div><div class="row">'+email+'</div>'+summary+analysisPanel(p)
   const refresh=()=>{
     const items=p.videos.filter(x=>(!$('paidOnly').checked||x.paid===true)&&String(x.name||'').toLowerCase().includes($('within').value.trim().toLowerCase()))
     if($('videoSort').value==='views')items.sort((a,b)=>(b.views??-1)-(a.views??-1))
@@ -134,6 +135,113 @@ $('search').onsubmit=e=>{
   e.preventDefault()
   change({section:active.section==='ads'?'ads':'channels',page:1,q:$('keyword').value.trim(),category:$('category').value,min:$('min').value,days:$('days').value})
 }
-$('search').onreset=()=>{if(active.section!=='home')location.hash=active.section}
+$('search').onreset=()=>{extra(false);if(active.section!=='home')location.hash=active.section}
+const picks=new Map()
+function stored(key){
+  try{const val=JSON.parse(localStorage.getItem('fl.v1.'+key));return Array.isArray(val)?val:[]}catch{return []}
+}
+const saved=stored('channels'), queries=stored('queries')
+let toastTimer
+function tell(msg){
+  clearTimeout(toastTimer)
+  const t=$('toast')
+  ;($('popup').open?$('popup'):document.body).append(t)
+  t.textContent=msg
+  toastTimer=setTimeout(()=>t.textContent='',2300)
+}
+function persistList(key,data){
+  try{localStorage.setItem('fl.v1.'+key,JSON.stringify(data))}
+  catch{tell('브라우저 저장이 차단되어 현재 탭에만 유지됩니다.')}
+}
+function saveButton(p){
+  const on=saved.some(i=>i.id===p.id)
+  return '<button class="star" data-star="'+escapeText(p.id)+'" data-name="'+escapeText(p.name)+'" aria-pressed="'+on+'" aria-label="'+escapeText(p.name)+' 즐겨찾기">'+(on?'★':'☆')+'</button>'
+}
+function pickButton(p){
+  return '<input type="checkbox" data-pick="'+escapeText(p.id)+'" data-name="'+escapeText(p.name)+'" aria-label="'+escapeText(p.name)+' 비교 선택" '+(picks.has(p.id)?'checked':'')+'>'
+}
+function drawTray(){
+  $('tray').hidden=!picks.size
+  $('tray').innerHTML='<b>채널 비교 '+picks.size+' / 4</b>'+Array.from(picks,([id,name])=>'<button data-drop="'+escapeText(id)+'">'+escapeText(name)+' ×</button>').join('')+'<button class="primary" id="compare" '+(picks.size<2?'disabled':'')+'>비교하기</button>'
+  document.querySelectorAll('[data-pick]').forEach(el=>el.checked=picks.has(el.dataset.pick))
+}
+function showBox(html){
+  detailId++
+  currentDetail=null
+  $('content').innerHTML=html
+  if(!$('popup').open)$('popup').showModal()
+  $('popup').scrollTop=0
+}
+function bookmarks(){
+  showBox('<h2>즐겨찾기</h2><p class="hint">이 브라우저에 저장된 채널 · '+saved.length+'개</p>'+(saved.map(p=>'<div class="entry"><button data-channel="'+escapeText(p.id)+'">'+escapeText(p.name)+'</button>'+saveButton(p)+'</div>').join('')||'채널 옆 별을 눌러 관심 채널을 모아 보세요.'))
+  $('content').dataset.list='yes'
+}
+function searches(){
+  showBox('<h2>저장한 검색</h2><p class="hint">이 브라우저에 최근 저장한 조건 20개까지 유지됩니다.</p>'+(queries.map((q,i)=>'<div class="entry"><button data-query="'+i+'">'+escapeText(q.label)+'</button><button data-remove="'+i+'">삭제</button></div>').join('')||'검색창 아래 조건 저장을 눌러 자주 쓰는 필터를 보관하세요.'))
+}
+$('savedCount').textContent=saved.length
+$('saved').onclick=bookmarks
+$('historyBtn').onclick=searches
+$('remember').onclick=()=>{
+  const section=active.section==='ads'?'ads':'channels'
+  const data={section,q:$('keyword').value.trim(),page:1,order:active.order,view:active.view}
+  let parts=[labels[section],data.q]
+  for(const key of ['category','min','days']){
+    data[key]=$(key).value
+    if(data[key])parts.push($(key).selectedOptions[0].text)
+  }
+  if(!parts.slice(1).some(Boolean))return tell('검색어나 필터를 먼저 선택해 주세요.')
+  const label=parts.filter(Boolean).join('  ·  ')
+  const idx=queries.findIndex(x=>x.label===label)
+  if(idx>=0)queries.splice(idx,1)
+  queries.unshift({label,data})
+  queries.splice(20)
+  tell('저장한 검색에 추가했습니다.')
+  persistList('queries',queries)
+}
+function extra(open){
+  $('extra').hidden=!open
+  $('more').setAttribute('aria-expanded',open)
+  $('more').textContent=open?'상세검색 −':'상세검색 ＋'
+}
+$('more').onclick=()=>extra($('extra').hidden)
+document.addEventListener('change',e=>{
+  const d=e.target.dataset
+  if(!d.pick)return
+  if(!e.target.checked)picks.delete(d.pick)
+  else if(picks.size<4)picks.set(d.pick,d.name)
+  else tell('최대 4개까지 비교할 수 있어요.')
+  drawTray()
+})
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  const d=b.dataset
+  if(d.star){
+    const i=saved.findIndex(x=>x.id===d.star)
+    if(i<0)saved.unshift({id:d.star,name:d.name})
+    else saved.splice(i,1)
+    $('savedCount').textContent=saved.length
+    document.querySelectorAll('[data-star]').forEach(x=>{
+      if(x.dataset.star===d.star){x.setAttribute('aria-pressed',i<0);x.textContent=i<0?'★':'☆'}
+    })
+    if(b.closest('.entry'))bookmarks()
+    persistList('channels',saved)
+  }
+  if(d.remove!=null){queries.splice(+d.remove,1);searches();persistList('queries',queries)}
+  if(d.query!=null){$('popup').close();change(queries[+d.query].data)}
+  if(d.drop){picks.delete(d.drop);drawTray()}
+  if(b.id==='compare'){
+    showBox('채널 데이터를 불러오는 중입니다…')
+    const serial=detailId
+    try{
+      const rows=await Promise.all([...picks.keys()].map(target=>read({section:'detail',target})))
+      if(serial!==detailId)return
+      const fields=[['구독자',p=>num(p.subscribers)],['누적 조회수',p=>num(p.views)],['공개 영상',p=>num(p.total)],['최근 게시일',p=>date(p.videos[0]?.date)],['광고 표시 / 수집 영상',p=>p.videos.filter(x=>x.paid===true).length+' / '+p.videos.length]]
+      showBox('<h2>채널 비교</h2><p class="hint">채널별 최근 수집 영상 최대 50편 기준</p><div class="scroll"><table><thead><tr><th>항목</th>'+rows.map(p=>'<th>'+profile(p,true)+'</th>').join('')+'</tr></thead><tbody>'+fields.map(([label,fn])=>'<tr><td>'+label+'</td>'+rows.map(p=>'<td>'+fn(p)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>')
+    }catch(err){if(serial===detailId)$('content').textContent=err.message}
+  }
+})
+
 window.onhashchange=render
 render()
