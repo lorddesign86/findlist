@@ -83,3 +83,29 @@ input[data-pick]{flex:none;width:17px;height:17px;margin:0 3px 0 0;cursor:pointe
 #tray button{color:white;background:#275a51;border:none;max-width:155px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tray .primary{color:#103d37;background:#b0f4da}
 #toast:not(:empty){bottom:105px;pointer-events:none}body:has(#tray:not([hidden])) .page{padding-bottom:190px}
 @media(max-width:850px){nav button{width:auto;flex:none;font-size:13px;padding:9px}.home #intro{margin:-18px -3.2% 20px;padding:26px 4%}.home .filters{justify-content:center}#tray:not([hidden]),#toast:not(:empty){left:50%;max-width:94vw;padding:10px;gap:5px}.yprofile{flex-wrap:wrap}.yprofile strong{font-size:16px}#remember{margin-left:0}.yprofile .person{flex:1;min-width:175px}.yactions{gap:4px}.yprofile .person img{width:38px;height:38px}.yprofile .person{flex-wrap:nowrap}.price{padding-left:8px}header{gap:7px;font-size:12px}header .source{font-size:12px}.tableperson .person{flex-wrap:nowrap;min-width:190px}.tableperson .person>div{max-width:none}}
+
+aside{width:226px;padding:21px 12px;scrollbar-width:thin;scrollbar-color:#39645e #103d37}
+main{margin-left:226px}nav small{margin:22px 11px 7px;font-size:11px;letter-spacing:.02em}nav a,nav button{padding:9px 11px;gap:10px;font-size:14px;font-weight:500;margin:1px 0}
+svg.menuIcon{stroke:none;height:18px;width:18px}
+sup{vertical-align:middle;font-size:10px;font-weight:500;line-height:17px;padding:0 5px;border-radius:5px;background:#eef3f1;color:#607670}
+nav sup{margin-left:auto;background:#ffffff14;color:#bdd9d1}
+header{height:63px}#quickSaved,.budget{display:inline-flex;align-items:center;gap:6px}#quickSaved{margin-left:auto;border:0;font-weight:600}.home .price{margin-left:0;border-left:1px solid #dde8e4}
+.budget{background:white;border:1px solid #d6e2de;border-radius:9px;padding:8px 12px;font-size:14px}
+.platformNav{display:flex;align-items:center;gap:7px;margin:0 0 18px;overflow:auto;scrollbar-width:thin}
+.platformNav a{display:flex;align-items:center;gap:7px;white-space:nowrap;padding:9px 12px;font-size:14px;font-weight:600;border-radius:9px;color:#536963}
+.platformNav a:first-child,.platformNav a:hover{background:white;color:#103d37;box-shadow:inset 0 0 0 1px #cbded7}
+.home .platformNav{justify-content:center;margin-bottom:14px}.home .eyebrow{display:none}.home #intro{padding-top:38px}
+#chips{display:flex;gap:6px;flex-wrap:wrap}#chips button{background:#e2f2eb;color:#186047;font-size:13px;border:none;border-radius:20px}
+#content input:not([type=checkbox]),#memo{border:1px solid #cfdfd9;background:#f8fbfa;padding:10px 13px;border-radius:9px;font:inherit;color:inherit;max-width:100%}
+#memo{width:100%;min-height:90px;resize:vertical}.folderTitle{margin:22px 0 12px;overflow-wrap:anywhere}
+.entry .who{flex:1;text-align:left;border:0;font-weight:600;overflow-wrap:anywhere}
+dialog{width:min(1050px,95vw);padding:26px;box-shadow:0 16px 65px #102f3040}
+.reportHead{display:flex;gap:16px;align-items:center;border-radius:14px;padding:20px;margin:12px 0 18px;background:linear-gradient(110deg,#e4f4ea,#f6faf7);flex-wrap:wrap;clear:both}
+.reportHead>div>small{font-size:11px;font-weight:700;letter-spacing:.08em;color:#247660}
+.reportHead .person{margin-top:10px}.reportHead strong{font-size:22px}.reportHead img{width:58px;height:58px}
+.reportHead .link{background:#165d49;color:white;padding:9px 12px;border-radius:9px}
+#content>.stats{border:none;padding:0;gap:9px}#content>.stats div{padding:14px;border:1px solid #e0e9e5;border-radius:12px}#content>.stats b{font-size:18px}
+.videoRow{display:flex;align-items:center;gap:12px;border:0;padding:0;text-align:left;background:none;white-space:normal;width:clamp(235px,30vw,380px);font-weight:600}
+.videoRow img{width:88px;aspect-ratio:16/9;object-fit:cover;border-radius:6px}.videoRow span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.yactions{flex-wrap:wrap}.yprofile{flex-wrap:wrap}.yprofile>.person{flex:1;min-width:190px}
+@media(max-width:850px){aside{width:100%;padding:10px}main{margin:0}nav a,nav button{font-size:13px;padding:8px}.home .platformNav{justify-content:flex-start}.platformNav a{padding:7px 10px;font-size:13px}header{padding:10px;height:auto;flex-wrap:wrap}#crumb{max-width:42%;font-size:11px}#quickSaved{padding:4px;font-size:12px}.reportHead{padding:13px}dialog{padding:14px}.reportHead .yactions{margin-left:0}.yactions button{font-size:12px}#content>.stats div{min-width:44%;padding:9px}.home #intro{padding-top:24px}}
