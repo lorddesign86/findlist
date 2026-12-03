@@ -43,6 +43,7 @@ function change(values){
   const section=params.get('section')
   params.delete('section')
   const hash='#'+section+'?'+params
+  if($('report')){location.href='/'+hash;return}
   if(hash===location.hash) render()
   else location.hash=hash
 }
@@ -83,6 +84,13 @@ async function render(){
     const body=rows.length?(library?ads(rows):home||active.view==='table'?table(rows,home?0:(page-1)*size):cards(rows)):'<div class="panel">조건에 맞는 결과가 없습니다.</div>'
     const pager=home||pages<=1?'':'<div class="pager"><button data-page="'+(page-1)+'" '+(page<=1?'disabled':'')+'>이전</button>'+page+' / '+pages+'<button data-page="'+(page+1)+'" '+(page>=pages?'disabled':'')+'>다음</button></div>'
     $('result').innerHTML='<div class="row">'+title+'</div>'+body+pager
+    try{
+      const prev=JSON.parse(sessionStorage.getItem('fl.return'))
+      if(prev?.url===location.href){
+        sessionStorage.removeItem('fl.return')
+        requestAnimationFrame(()=>window.scrollTo(0,prev.y))
+      }
+    }catch{}
     if($('sort')) $('sort').onchange=e=>change({order:e.target.value,page:1})
     document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>change({view:b.dataset.view}))
   }catch(e){
@@ -122,6 +130,16 @@ document.addEventListener('click',async e=>{
   if(b.id==='retry')return render()
   if(b.dataset.page){change({page:b.dataset.page});window.scrollTo(0,0);return}
   if(!b.dataset.channel)return
+  if(!b.dataset.video){
+    if($('report')&&new URLSearchParams(location.search).get('target')===b.dataset.channel){
+      if($('popup').open)$('popup').close()
+      window.scrollTo(0,0)
+      return
+    }
+    if(!$('report'))try{sessionStorage.setItem('fl.return',JSON.stringify({url:location.href,y:window.scrollY}))}catch{}
+    location.href='/channel.html?target='+encodeURIComponent(b.dataset.channel)
+    return
+  }
   const id=++detailId
   if(!$('popup').open)$('popup').showModal()
   $('content').textContent='불러오는 중…'
@@ -263,7 +281,7 @@ $('recent').onclick=()=>showBox('<h2>최근 본 계정</h2><p class="hint">이 �
 $('quickSaved').onclick=bookmarks
 $('compareNav').onclick=()=>{
  if(picks.size>=2){$('compare').click();return}
- showBox('<h2>인플루언서 비교</h2><p class="hint">관심 채널 또는 최근 본 계정에서 2~4개를 체크한 뒤 아래 비교하기를 누르세요.</p>'+candidateList([...new Map([...saved,...recentList].map(p=>[p.id,p])).values()])+'<div class="row"><button id="doCompare" class="primary">비교하기</button><a class="link" href="#channels" id="browse">유튜브에서 선택 →</a></div>')
+ showBox('<h2>인플루언서 비교</h2><p class="hint">관심 채널 또는 최근 본 계정에서 2~4개를 체크한 뒤 아래 비교하기를 누르세요.</p>'+candidateList([...new Map([...saved,...recentList].map(p=>[p.id,p])).values()])+'<div class="row"><button id="doCompare" class="primary">비교하기</button><a class="link" href="/#channels" id="browse">유튜브에서 선택 →</a></div>')
  $('browse').onclick=()=>$('popup').close()
  $('doCompare').onclick=()=>picks.size>=2?$('compare').click():tell('채널을 2개 이상 선택해 주세요.')
 }
@@ -314,5 +332,7 @@ function reportRows(p,items){
  return '<div class="scroll"><table><thead><tr><th>영상</th><th>게시일</th><th>조회수</th><th>좋아요</th><th>댓글</th><th>광고 표시</th></tr></thead><tbody>'+items.map(v=>'<tr><td><button class="videoRow" data-channel="'+escapeText(p.id)+'" data-video="'+escapeText(v.id)+'"><img loading="lazy" alt="" src="'+image(v.image)+'"><span>'+escapeText(v.name)+'</span></button></td><td>'+date(v.date)+'</td><td>'+num(v.views)+'</td><td>'+num(v.likes)+'</td><td>'+num(v.comments)+'</td><td>'+(v.paid===true?'표시됨':v.paid===false?'표시 없음':'미확인')+'</td></tr>').join('')+'</tbody></table></div>'
 }
 
-window.onhashchange=render
-render()
+if(!$('report')){
+  window.onhashchange=render
+  render()
+}else active={section:'channels'}

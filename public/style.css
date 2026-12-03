@@ -109,3 +109,28 @@ dialog{width:min(1050px,95vw);padding:26px;box-shadow:0 16px 65px #102f3040}
 .videoRow img{width:88px;aspect-ratio:16/9;object-fit:cover;border-radius:6px}.videoRow span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .yactions{flex-wrap:wrap}.yprofile{flex-wrap:wrap}.yprofile>.person{flex:1;min-width:190px}
 @media(max-width:850px){aside{width:100%;padding:10px}main{margin:0}nav a,nav button{font-size:13px;padding:8px}.home .platformNav{justify-content:flex-start}.platformNav a{padding:7px 10px;font-size:13px}header{padding:10px;height:auto;flex-wrap:wrap}#crumb{max-width:42%;font-size:11px}#quickSaved{padding:4px;font-size:12px}.reportHead{padding:13px}dialog{padding:14px}.reportHead .yactions{margin-left:0}.yactions button{font-size:12px}#content>.stats div{min-width:44%;padding:9px}.home #intro{padding-top:24px}}
+
+.reportPage .page[hidden]{display:none}
+.reportTop,.reportTabs,.rf,.quote,.brandEdit{display:flex;align-items:center;gap:10px}
+.reportTop,.brandEdit,.quote{justify-content:space-between}
+#report .reportHead{padding:26px;border:1px solid #d2e6da;border-radius:19px}
+#report .reportHead .person{margin-top:0}#report .reportHead img{width:72px;height:72px}#report .reportHead strong{font-size:26px}
+#report .reportHead p{font-size:13px;color:#45675e;margin-top:12px}
+#report>.stats{border:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+#report>.stats div{min-width:0;border-radius:13px;border:1px solid #dce6df;background:white;padding:16px}
+#report>.stats b{font-size:clamp(15px,1.4vw,23px);overflow-wrap:anywhere}
+.reportGrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:15px}
+.reportGrid .panel{margin:4px 0 14px}.reportGrid td,.reportGrid th{padding:10px 9px;font-size:13px}
+#report h2{font-size:19px}#report .hint{margin:6px 0 14px}
+.insight{background:#e4f2eb;border-radius:12px;padding:16px;font-size:14px;overflow-wrap:anywhere}
+.insight:last-child{background:#fff4e4}.insight b{display:block;margin-bottom:5px}
+.insight button{border:0;background:none;text-align:left;padding:0;color:#13634e}
+.reportTabs{margin:23px 0 0;overflow:auto;gap:8px;border-bottom:1px solid #d5e2db}
+.reportTabs button{white-space:nowrap;padding:13px 12px;border:0;background:none;border-radius:0;border-bottom:3px solid transparent}
+.reportTabs button[aria-pressed=true]{border-color:#17614c;color:#17614c;font-weight:700}
+#reportPane>.row{margin-top:0}.rf{flex-wrap:wrap;margin:0 0 18px}
+#reportPane input:not([type=checkbox]){border:1px solid #d2e0db;padding:9px 12px;border-radius:8px;max-width:100%;min-width:0}
+#rTerm{flex:1;min-width:180px!important}.brandEdit,.quote{padding:14px 0;border-bottom:1px solid #edf2ef;flex-wrap:wrap}
+.brandEdit button{max-width:65%;text-align:left;border:0;overflow-wrap:anywhere}.quote input{width:140px}
+@media(max-width:1100px){#report>.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.reportGrid{grid-template-columns:minmax(0,1fr)}#report .yactions{margin-left:0}.reportGrid .panel{margin:0}.reportGrid{margin-bottom:14px}}
+@media(max-width:620px){#report>.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#report>.stats div{padding:12px}#report .reportHead{padding:15px}#report .reportHead strong{font-size:20px}#report .reportHead img{width:48px;height:48px}.reportTabs button{padding:11px 7px}.brandEdit button{max-width:100%}.reportTop small{font-size:11px}.quote label{width:100%}}

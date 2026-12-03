@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>채널 리포트 · 파인리스트</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+<script defer src="/report.js"></script>
+</head>
+<body class="reportPage">
+<aside>
+<a href="/#home" class="logo"><i></i>findlist</a>
+<nav><small>워크스페이스</small><a href="/#home"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8 M5 10v11h5v-7h4v7h5V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>홈</a>
+<button id="historyBtn"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 17l5 5 M10 2a8 8 0 1 0 .1 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>저장한 검색</button>
+<small>인플루언서 찾기</small><a href="/#channels"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#ff0033"/><path d="m10 8 7 4-7 4z" fill="#fff"/></svg>유튜브</a><a href="/studio.html#instagram"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#cc367b"/><g stroke="white" fill="none" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="4"/></g><circle cx="17" cy="7" r="1" fill="white"/></svg>인스타그램<sup>예시</sup></a><a href="/studio.html#tiktok"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#141518"/><path d="M14 4v11a4 4 0 1 1-4-4m4-7q1 5 6 5" fill="none" stroke="#45dfdc" stroke-width="4"/><path d="M15 4v11a4 4 0 1 1-4-4m4-7q1 5 5 5" fill="none" stroke="white" stroke-width="2.7"/></svg>틱톡<sup>예시</sup></a><a href="/studio.html#blog"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h16q3 0 3 4v10q0 3-3 3h-5l-4 4v-4H4q-3 0-3-3V6q0-4 3-4" fill="#03b854"/><path d="M8 15V7h2.6l3 4.1V7H16v8h-2.4l-3.1-4.3V15z" fill="white"/></svg>네이버 블로그<sup>예시</sup></a><a href="/studio.html#x"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#111"/><path d="M5 5h4l10 14h-4zM18 5 6 19" fill="none" stroke="white" stroke-width="1.5"/></svg>X<sup>예시</sup></a>
+<small>콘텐츠 탐색</small><a href="/#ads"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4z M9 9l6 3-6 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>광고 콘텐츠 라이브러리</a>
+<a href="/#ads?order=views"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l16 9-16 9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>인기 광고 영상</a>
+<small>인플루언서 관리</small><button id="saved"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.9 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>즐겨찾기<b id="savedCount"></b></button>
+<button id="folders"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h8l2 3h10v12H2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>프로젝트 관리</button>
+<button id="recent"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6l4 2 M12 2a10 10 0 1 0 .1 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>최근 본 계정</button>
+<small>분석 도구</small><a href="/studio.html#budget"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 15l6 6 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M7 8l1.5 5 1.5-4 1.5 4L13 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>예산검색<sup>예시</sup></a>
+<button id="compareNav"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v16H3z M14 4h7v16h-7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>인플루언서 비교</button>
+<button id="calc"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v20H5z M8 6h8 M8 12h2m3 0h2m-7 4h2m3 0h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>유튜브 수익 계산기</button>
+<small>랭킹</small><a href="/#channels?order=subs&view=table"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v7a6 6 0 0 1-12 0z M12 16v5 M7 21h10 M6 5H2v5l4 2 M18 5h4v5l-4 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>인기 인플루언서</a>
+<small>서비스</small><a href="/studio.html#pricing"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v13H3z M3 10h18 M6 15h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>요금 안내<sup>예시</sup></a>
+<button id="guide"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M8 9h8 M8 14h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>이용 가이드</button>
+<button id="faq"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 0 1-9 9H4l1-4A9 9 0 1 1 21 11z M10 8q2-3 4 0 1 2-2 3v2 M12 16h.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>자주 묻는 질문</button>
+<a href="/studio.html"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M8 9h8 M8 14h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>전체 기능 미리보기</a></nav>
+</aside>
+<main>
+<header><span id="crumb">유튜브　/　채널 리포트</span><button id="quickSaved"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.9 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>즐겨찾기</button><a class="price" href="/studio.html#pricing">요금 안내 <sup>예시</sup></a></header>
+<div class="page" hidden>
+<section id="intro">
+<div class="eyebrow"><span class="source">YouTube</span></div><h1 id="title">크리에이터 검색</h1>
+<div class="platformNav"><a href="/#channels"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#ff0033"/><path d="m10 8 7 4-7 4z" fill="#fff"/></svg>유튜브</a><a href="/studio.html#instagram"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#cc367b"/><g stroke="white" fill="none" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="4"/></g><circle cx="17" cy="7" r="1" fill="white"/></svg>인스타그램<sup>예시</sup></a><a href="/studio.html#tiktok"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#141518"/><path d="M14 4v11a4 4 0 1 1-4-4m4-7q1 5 6 5" fill="none" stroke="#45dfdc" stroke-width="4"/><path d="M15 4v11a4 4 0 1 1-4-4m4-7q1 5 5 5" fill="none" stroke="white" stroke-width="2.7"/></svg>틱톡<sup>예시</sup></a><a href="/studio.html#blog"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h16q3 0 3 4v10q0 3-3 3h-5l-4 4v-4H4q-3 0-3-3V6q0-4 3-4" fill="#03b854"/><path d="M8 15V7h2.6l3 4.1V7H16v8h-2.4l-3.1-4.3V15z" fill="white"/></svg>네이버 블로그<sup>예시</sup></a><a href="/studio.html#x"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#111"/><path d="M5 5h4l10 14h-4zM18 5 6 19" fill="none" stroke="white" stroke-width="1.5"/></svg>X<sup>예시</sup></a></div><form id="search">
+<div class="searchbox"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" id="keyword" maxlength="100" placeholder="채널명, 핸들, 영상 제목 또는 키워드" aria-label="검색어"><button class="primary">검색</button></div>
+<div class="filters">
+<select id="category" aria-label="분야"><option value="">전체 분야</option></select>
+<a class="budget" href="/studio.html#budget"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 15l6 6 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M7 8l1.5 5 1.5-4 1.5 4L13 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>예산검색 <sup>예시</sup></a><button type="button" id="more" aria-expanded="false">상세검색 ＋</button>
+<div id="extra" hidden><select id="min" aria-label="구독자"><option value="">구독자 전체</option><option value="1000">1천 명 이상</option><option value="10000">1만 명 이상</option><option value="50000">5만 명 이상</option><option value="100000">10만 명 이상</option><option value="500000">50만 명 이상</option></select>
+<select id="days" aria-label="게시 기간"><option value="">게시 기간 전체</option><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select>
+</div><button type="reset">초기화</button>
+<button id="remember" type="button">조건 저장</button></div>
+</form>
+</section>
+<div id="chips"></div><div id="result" aria-live="polite"></div>
+</div><article id="report" class="page"><p>채널 리포트를 불러오는 중입니다…</p></article></main>
+<dialog id="popup"><button class="close" aria-label="닫기">×</button><div id="content"></div></dialog>
+<div id="tray" hidden></div><div id="toast" role="status"></div></body></html>
+
