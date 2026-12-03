@@ -11,8 +11,8 @@
 <div class="row"><input id="file" type="file" accept="image/*"><button id="reset">위치 다시 지정</button></div>
 <div id="msg" role="status">이미지를 붙여넣거나 파일을 선택하세요.</div><div id="stage"><canvas id="cv" hidden></canvas></div></section>
 <section><h2>3　비율 확인 및 저장</h2><div id="grid"></div>
-<p><small>막대 높이로 추정한 검색자 비율(%)입니다. 두 기기 모두 있으면 항목별 평균, 한쪽만 있으면 해당 값이 적용됩니다. 데이터가 없는 기기는 빈칸으로 두세요.</small></p>
-<div class="row"><label><input id="ok" type="checkbox"> 검색어와 비율 확인 완료</label><button class="primary" id="save">저장 후 다음</button></div><p id="status" role="status"></p><div id="list"></div></section>
+<p><small>막대 높이로 추정한 검색자 비율(%)입니다. 두 기기 모두 있으면 항목별 평균, 한쪽만 있으면 해당 값이 적용됩니다. 기기별로 전부 비우면 제외하고, 합계가 99~101%인 묶음 안의 빈칸은 0%로 봅니다.</small></p>
+<div class="row"><label><input id="ok" type="checkbox" disabled> 검색어 입력·비율 합계 자동 확인</label><button class="primary" id="save">저장 후 다음</button></div><p id="status" role="status"></p><div id="list"></div></section>
 <small>이 브라우저에만 저장됩니다. 작업 종료 전 CSV를 내려받으세요. 캡처 이미지는 저장하거나 전송하지 않습니다.</small></main>
 <script>
 const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d',{willReadFrequently:true}),names=['남성','여성','0–12','13–19','20–24','25–29','30–39','40–49','50+'],colors=['PC','MO']
@@ -27,20 +27,34 @@ function combined(record,g){
  return parts[0].map((x,i)=>Math.round((x+parts[1][i])*50)/100)
 }
 function toRecord(a){
- const group=(i,n)=>{const b=a.slice(i,i+n);return b.every(x=>x==='')?null:b.map(x=>x===''?NaN:Number(x))}
+ const group=(i,n)=>{const b=a.slice(i,i+n);return b.every(x=>x==='')?null:b.map(Number)}
  return {pc:[group(0,2),group(2,7)],mobile:[group(9,2),group(11,7)]}
 }
 function refreshAverage(){
- const r=toRecord(Array.from(document.querySelectorAll('td input'),e=>e.value))
- const messages=[]
+ const inputs=Array.from(document.querySelectorAll('td input'))
+ const a=inputs.map(e=>e.value),r=toRecord(a),messages=[]
+ let ready=!!$('keyword').value.trim()&&!inputs.some(e=>e.validity?.badInput)
  for(const g of [0,1]){
-  const n=g?7:2,pc=r.pc[g],mo=r.mobile[g]
-  const bad=[pc,mo].some(a=>a&&!valid(a,n))
-  const v=bad?null:combined(r,g)
-  for(let i=0;i<n;i++)$('avg'+(i+(g?2:0))).textContent=v?v[i]+'%':'—'
-  messages.push((g?'연령대 · ':'성별 · ')+(bad?'합계 확인':pc&&mo?'PC·MO 평균':pc?'PC 단독':mo?'MO 단독':'자료 없음'))
+  const n=g?7:2,offset=g?2:0,pc=r.pc[g],mo=r.mobile[g]
+  const errors=[]
+  for(const [device,group] of [['PC',pc],['MO',mo]]){
+   if(!group||valid(group,n))continue
+   const total=Math.round(group.reduce((s,x)=>s+x,0)*100)/100
+   errors.push(device+' 합계 '+total+'% ('+(total<100?'부족 ':'초과 ')+Math.round(Math.abs(100-total)*100)/100+'%p)')
+  }
+  if(errors.length||(!pc&&!mo))ready=false
+  const values=combined(r,g)
+  for(let i=0;i<n;i++){
+   const v=[a[offset+i],a[9+offset+i]].filter(x=>x!=='').map(Number)
+   const preview=v.length?Math.round(v.reduce((s,x)=>s+x,0)*100/v.length)/100:null
+   const value=errors.length?preview:values?.[i]
+   $('avg'+(i+offset)).textContent=value==null?'—':value+'%'
+  }
+  messages.push((g?'연령대 · ':'성별 · ')+(errors.length?'입력 중 · '+errors.join(' / '):pc&&mo?'PC·MO 평균':pc?'PC 단독':mo?'MO 단독':'자료 없음'))
  }
  $('basis').textContent=messages.join('　 /　 ')
+ $('ok').checked=ready
+ return ready
 }
 function notice(s){$('status').textContent=s}
 function blank(){document.querySelectorAll('td input').forEach(e=>e.value='');$('ok').checked=false;refreshAverage()}
@@ -282,8 +296,9 @@ function save(skip){
  const term=$('keyword').value.trim();if(!term)return notice('검색어를 입력하세요.')
  let a=Array.from(document.querySelectorAll('td input'),e=>skip?'':e.value)
  if(!skip){
- if(!$('ok').checked)return notice('검색어와 비율을 확인하고 체크하세요.')
+ if(!refreshAverage())return notice('성별·연령대 합계를 확인하세요. '+$('basis').textContent)
  const rec=toRecord(a)
+ a=[...rec.pc,...rec.mobile].flatMap((v,i)=>v?v.map(String):Array(i%2?7:2).fill(''))
  for(let g=0;g<2;g++){
   const v=[rec.pc[g],rec.mobile[g]].filter(Boolean)
   if(!v.length||v.some(x=>!valid(x,g?7:2)))return notice('성별과 연령대에 각각 한 기기 이상의 유효한 비율이 필요합니다. 없는 기기는 전부 비워주세요.')
@@ -301,7 +316,7 @@ function save(skip){
    dist.average=[combined(dist,0),combined(dist,1)]
    localStorage.setItem(key(p.id),JSON.stringify([dist]));delayIds.delete(p.id)
   }
-  state.rows.push([p.id,term,skip?'보류':'검토 완료',now,...a,dev])
+  state.rows.push([p.id,term,skip?'보류':'저장 완료',now,...a,dev])
   localStorage.setItem('fl.queue.rows',JSON.stringify(state.rows))
  }catch{return notice('저장 실패 · 브라우저 저장 공간을 확인하세요.')}
  notice(p.name+' 기록 완료');redraw(state.q[state.i+1]?.id)
