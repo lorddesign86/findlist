@@ -28,16 +28,31 @@ function durationSec(v){
 function videoList(p){
  const pane=$('tab-0')
  pane.innerHTML='<div class="row"><h2>최근 영상 <small id="rCount"></small></h2><button class="right" id="rView">표 보기</button></div><div class="rf"><input type="search" placeholder="영상 제목 검색" aria-label="영상 제목" id="rTerm"><select id="rLength" aria-label="영상 길이"><option>길이 전체</option><option>3분 이하</option><option>3분 초과</option></select><select id="rPaid" aria-label="광고 표시"><option>광고 여부 전체</option><option>광고 표시</option><option>표시 없음</option></select><select id="rSort" aria-label="영상 정렬"><option>최신순</option><option>조회수순</option><option>좋아요순</option><option>댓글순</option></select></div><div id="rRows"></div>'
- let tableMode=false
+ const limit=8
+ let tableMode=false,expanded=false
+ const more=document.createElement('button')
+ more.type='button'
+ more.setAttribute('aria-controls','rRows')
+ more.style.cssText='display:block;margin:18px auto 0;min-width:200px;font-weight:600'
+ pane.append(more)
+ more.onclick=()=>{
+  expanded=!expanded
+  refresh()
+  if(!expanded)pane.scrollIntoView({block:'start'})
+ }
  function refresh(){
   const q=$('rTerm').value.trim().toLowerCase(), len=$('rLength').selectedIndex, ad=$('rPaid').selectedIndex, key=['date','views','likes','comments'][$('rSort').selectedIndex]
   const rows=p.videos.filter(v=>String(v.name||'').toLowerCase().includes(q)&&(!ad||v.paid===(ad===1))&&(!len||(durationSec(v)!=null&&(durationSec(v)<=180)===(len===1))))
   rows.sort((a,b)=>key==='date'?Date.parse(b.date)-Date.parse(a.date):(b[key]??-1)-(a[key]??-1))
-  $('rCount').textContent=rows.length+'편'
-  $('rRows').innerHTML=!rows.length?'<p>조건에 맞는 영상이 없습니다.</p>':tableMode?reportRows(p,rows):thumbs({...p,videos:rows})
+  const visible=expanded?rows:rows.slice(0,limit)
+  $('rCount').textContent=visible.length===rows.length?rows.length+'편':visible.length+' / '+rows.length+'편'
+  $('rRows').innerHTML=!rows.length?'<p>조건에 맞는 영상이 없습니다.</p>':tableMode?reportRows(p,visible):thumbs({...p,videos:visible})
+  more.style.display=rows.length>limit?'block':'none'
+  more.setAttribute('aria-expanded',String(expanded))
+  more.textContent=expanded?'접기 ↑':'더보기 · '+(rows.length-visible.length)+'편 ↓'
  }
  $('rView').onclick=()=>{tableMode=!tableMode;$('rView').textContent=tableMode?'이미지 보기':'표 보기';refresh()}
- for(const id of ['rTerm','rLength','rPaid','rSort'])$(id).oninput=refresh
+ for(const id of ['rTerm','rLength','rPaid','rSort'])$(id).oninput=()=>{expanded=false;refresh()}
  refresh()
 }
 function downloadReport(p){
@@ -253,3 +268,4 @@ async function loadReport(){
  }catch(e){reportRoot.innerHTML='<a href="/#channels">← 유튜브 검색</a><p class="panel">'+esc(e.message)+'</p><button id="retryReport">다시 시도</button>';$('retryReport').onclick=loadReport}
 }
 loadReport()
+
