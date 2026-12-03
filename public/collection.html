@@ -1,0 +1,154 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Findlist · 검색자 분포 수집</title>
+<style>*{box-sizing:border-box}body{background:#f2f6f4;color:#143c37;font:15px/1.6 'Malgun Gothic',sans-serif;margin:0}main{max-width:1100px;margin:auto;padding:25px}section{background:white;padding:20px;border:1px solid #d6e6de;border-radius:16px;margin:14px 0}header,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header b{font:bold 26px Arial;letter-spacing:-1px}a,button,input,textarea{font:inherit;border-radius:8px;padding:8px 12px;border:1px solid #c8ddd4;background:white;color:inherit}button,a{cursor:pointer;text-decoration:none}.primary{background:#12634e;color:white}h2{font-size:18px;margin:0 0 10px}small{color:#56746b}textarea{width:100%}#stage{position:relative;line-height:0}canvas{width:100%;cursor:crosshair}#msg{color:#095d47;background:#e5f6ec;padding:10px;margin:10px 0}table{width:100%;text-align:left}td input{width:82px;padding:6px}#grid{overflow:auto}th{font-size:13px}#list{white-space:pre-line;overflow-wrap:anywhere}#count{margin-left:auto}button:disabled{opacity:.5;cursor:default}#queue{max-height:320px;overflow:auto;margin-top:10px}#queue button{display:grid;grid-template-columns:36px 1fr 1fr 1fr;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid #edf2ef;border-radius:0}#queue button:hover,#queue .active{background:#def4ec}#queue img{width:32px;height:32px;border-radius:50%}select{font:inherit;padding:8px;border-radius:8px}#summary{color:#12634e;font-weight:700}#work{position:sticky;top:0;z-index:1}#batchList{font-weight:bold}#pos{overflow-wrap:anywhere} @media(max-width:700px){#work{position:static}main{padding:8px}}</style>
+<main><header><b>◩ findlist</b>검색자 분포 수집 <span id="count"></span><button id="csv" class="primary">CSV 다운로드</button></header>
+<section><div class="row"><h2>검색자 분포 미등록 채널</h2><button id="reload">목록 새로고침</button><button id="exportQ">미등록 CSV</button></div>
+<small>현재 사이트에서 조회 가능한 유튜브 채널과 이 브라우저의 기록을 대조합니다. 한 기기 이상에서 성별과 연령이 각각 확인되면 완료로 분류합니다.</small>
+<p id="progress" role="status"></p><div class="row"><select id="filter"><option value="">미등록 전체</option><option>성별 누락</option><option>연령 누락</option><option>보류</option></select><span id="summary"></span></div>
+<div id="queue"></div></section><section id="work"><h2>검색 대상</h2><div class="row"><b id="pos"></b><input id="keyword" maxlength="30"><button id="copy">한 건 복사</button><button class="primary" id="batch">최대 5개 복사</button><a href="https://ads.naver.com/" target="_blank" rel="noopener">네이버 광고 열기 ↗</a><button id="skip">보류</button></div><div id="batchList"></div>
+<small>네이버 검색광고 → 도구 → 키워드 도구에서 붙여넣고 조회하세요. 결과 순서가 다르면 목록에서 해당 채널을 눌러 선택하세요.</small></section>
+<section><h2>2　성별과 나이대 그래프를 한 번에 캡처</h2>
+<p>Win + Shift + S로 두 차트만 좌우로 함께 캡처한 뒤 여기에서 Ctrl + V를 누르세요. 가로축 글자까지 포함하고 마우스 도움말은 닫아 주세요.</p>
+<div class="row"><input id="file" type="file" accept="image/*"><button id="reset">위치 다시 지정</button></div>
+<div id="msg" role="status">이미지를 붙여넣거나 파일을 선택하세요.</div><div id="stage"><canvas id="cv" hidden></canvas></div></section>
+<section><h2>3　비율 확인 및 저장</h2><div id="grid"></div>
+<p><small>막대 높이로 추정한 검색자 비율(%)입니다. 파랑과 초록을 구분해 저장합니다. 기기명은 원본 범례에서 확인하세요. 각 묶음 합계는 99~101%여야 합니다. 빈칸은 미확인입니다.</small></p>
+<div class="row"><label><input id="ok" type="checkbox"> 검색어와 비율 확인 완료</label><button class="primary" id="save">저장 후 다음</button><select id="blue"><option value="">원본 범례 확인</option><option value="pc">파랑 PC / 초록 모바일</option><option value="mobile">파랑 모바일 / 초록 PC</option></select></div><p id="status" role="status"></p><div id="list"></div></section>
+<small>이 브라우저에만 저장됩니다. 작업 종료 전 CSV를 내려받으세요. 캡처 이미지는 저장하거나 전송하지 않습니다.</small></main>
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d',{willReadFrequently:true}),names=['남성','여성','0–12','13–19','20–24','25–29','30–39','40–49','50+'],colors=['파랑','초록']
+let state={rows:[],q:[],i:0},pts=[],img=null
+function get(k,f){try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}}
+state.rows=get('fl.queue.rows',[])
+$('grid').innerHTML='<table><tr><th>계열</th>'+names.map(n=>'<th>'+n+'</th>').join('')+'</tr>'+colors.map((c,j)=>'<tr><th>'+c+'</th>'+names.map((n,i)=>'<td><input aria-label="'+c+' '+n+'" type="number" min="0" max="100" step="any" id="v'+j+i+'"></td>').join('')+'</tr>').join('')+'</table>'
+function notice(s){$('status').textContent=s}
+function blank(){document.querySelectorAll('td input').forEach(e=>e.value='');$('ok').checked=false}
+function clearPic(){img=null;pts=[];cv.hidden=true;cv.width=1;$('file').value='';blank();$('msg').textContent='이미지를 붙여넣거나 파일을 선택하세요.'}
+const all=new Map(),delayIds=new Set(state.rows.filter(x=>x[2]==='보류').map(x=>x[0]))
+const key=id=>'fl.v1.naver.dist.'+id
+function valid(a,n){return Array.isArray(a)&&a.length===n&&a.every(x=>Number.isFinite(x)&&x>=0&&x<=100)&&Math.abs(a.reduce((s,x)=>s+x,0)-100)<=1.01}
+function missing(p){
+ const rec=get(key(p.id),[])[0]||{}
+ return ['성별 누락','연령 누락'].filter((_,i)=>![rec.pc,rec.mobile].some(group=>valid(group?.[i],i?7:2)))
+}
+function term(p){
+ const name=p.name.trim()
+ if(/^ITSub\s*잇섭$/i.test(name))return '잇섭'
+ if(/^삼프로TV\s+3PROTV$/i.test(name))return '삼프로TV'
+ return name.replace(/\s*[@#][^ ]+$/,'').trim()||name
+}
+function select(id){
+ clearPic()
+ const p=all.get(id)
+ state.i=state.q.findIndex(x=>x.id===id)
+ $('pos').textContent=p?p.name:'현재 대상 없음'
+ $('keyword').value=p?term(p):''
+ for(const k of ['copy','batch','save','skip','keyword'])$(k).disabled=!p
+ document.querySelectorAll('#queue button').forEach(b=>b.classList.toggle('active',b.dataset.id===id))
+ $('queue').querySelector('.active')?.scrollIntoView({block:'nearest'})
+}
+function redraw(prefer){
+ const f=$('filter').value
+ const pending=Array.from(all.values()).map(p=>({...p,gaps:missing(p)})).filter(p=>p.gaps.length)
+ state.q=pending.filter(p=>!f||(f==='보류'?delayIds.has(p.id):p.gaps.includes(f))).sort((a,b)=>Number(delayIds.has(a.id))-Number(delayIds.has(b.id)))
+ $('summary').textContent='전체 '+all.size+' · 미등록 '+pending.length+' · 완료 '+(all.size-pending.length)+' · 표시 '+state.q.length
+ $('count').textContent=state.rows.length+'건 기록'
+ const frag=document.createDocumentFragment()
+ for(const p of state.q){
+  const b=document.createElement('button'),img=document.createElement('img')
+  b.dataset.id=p.id;img.loading='lazy';img.alt=''
+  if(/^https:\/\/[a-z0-9.-]+\.(ggpht\.com|ytimg\.com|googleusercontent\.com)\//i.test(p.image))img.src=p.image
+  b.append(img)
+  for(const v of [p.name,term(p),p.gaps.join(' · ')+(delayIds.has(p.id)?' / 보류':'')]){
+   const label=document.createElement('span');label.textContent=v;b.append(label)
+  }
+  b.onclick=()=>select(p.id);frag.append(b)
+ }
+ $('queue').replaceChildren(frag)
+ select(state.q.find(p=>p.id===prefer)?.id||state.q.find(p=>!delayIds.has(p.id))?.id||(f==='보류'?state.q[0]?.id:null))
+}
+async function sync(){
+ $('reload').disabled=true
+ const data=new Map();$('exportQ').disabled=true
+ try{
+  let total=1
+  for(let page=1;page<=Math.ceil(total/12);page++){
+   const response=await fetch('/api/findlist?section=channels&order=subs&page='+page)
+   if(!response.ok)throw Error('조회 실패 '+response.status)
+   const res=await response.json()
+   if(!Number.isInteger(res.count)||!Array.isArray(res.rows))throw Error('응답 형식 오류')
+   total=res.count
+   for(const p of res.rows)data.set(p.id,p)
+   $('progress').textContent='채널 목록 확인 중 · '+data.size+' / '+total
+  }
+  if(total!==data.size)throw Error('채널 목록이 변경되었습니다.')
+  all.clear();data.forEach((v,k)=>all.set(k,v))
+  redraw();$('progress').textContent='전체 확인 완료 · 구독자순'
+ }catch(e){$('progress').textContent=e.message+' · 목록 새로고침을 눌러 다시 시도하세요.'}
+ finally{$('reload').disabled=false;$('exportQ').disabled=false}
+}
+$('filter').onchange=()=>redraw()
+$('reload').onclick=sync
+$('batch').onclick=async()=>{
+ const terms=Array.from(new Set(state.q.slice(state.i).filter((p,i)=>!i||!delayIds.has(p.id)).map((p,i)=>i?term(p):$('keyword').value.trim()).filter(x=>x&&x.length<=30))).slice(0,5)
+ $('batchList').textContent=terms.join(' · ')
+ try{await navigator.clipboard.writeText(terms.join('\n'));$('batchList').textContent='복사 완료 · '+terms.join(' · ')}catch{prompt('검색어를 복사하세요.',terms.join('\n'))}
+}
+$('exportQ').onclick=()=>download([['채널ID','채널명','추천 검색어','누락 항목'],...state.q.map(p=>[p.id,p.name,term(p),p.gaps.join(' / ')])],'findlist-missing.csv')
+redraw();sync()
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('keyword').value.trim());notice('복사했습니다.')}catch{$('keyword').select();document.execCommand('copy')}}
+async function load(f){if(!f)return;clearPic();try{img=await createImageBitmap(f);cv.width=img.width;cv.height=img.height;cv.hidden=false;paint()}catch{$('msg').textContent='이미지를 읽지 못했습니다.'}}
+document.onpaste=e=>{const f=e.clipboardData.files[0];if(f?.type.startsWith('image/')){e.preventDefault();load(f)}}
+$('file').onchange=e=>load(e.target.files[0])
+function paint(){
+ ctx.drawImage(img,0,0);ctx.fillStyle='#da5248';for(let x of pts)ctx.fillRect(x,0,2,cv.height)
+ $('msg').textContent=pts.length<4?(pts.length+1)+'/4　가로축의 '+['남성','여성','0–12','50 이상'][pts.length]+' 글자 가운데를 클릭하세요.':'아래 비율이 원본과 맞는지 확인하세요.'
+}
+$('reset').onclick=()=>{if(img){pts=[];blank();paint()}}
+function measure(data,w,h,P){
+ const values=[[],[]]
+ for(let i=0;i<9;i++){
+ const step=i<2?P[1]-P[0]:(P[3]-P[2])/6,mid=i<2?P[i]:P[2]+(i-2)*step
+ const best=[0,0]
+ for(let x=Math.max(0,Math.ceil(mid-step*.4));x<Math.min(w,mid+step*.4);x++){
+ let runs=[0,0]
+ for(let y=0;y<h;y++){
+ let k=4*(y*w+x),r=data[k],g=data[k+1],b=data[k+2],c=b>185&&b-g>55&&g-r>20&&r<130?0:g>140&&g-r>75&&g-b>5&&b>80?1:-1
+ for(let t=0;t<2;t++){runs[t]=c===t?runs[t]+1:0;best[t]=Math.max(best[t],runs[t])}
+ }}
+ best.forEach((n,t)=>values[t].push(n))
+ }
+ return values.map(arr=>[arr.slice(0,2),arr.slice(2)].flatMap(a=>{let sum=a.reduce((x,y)=>x+y,0);return a.map(n=>sum<45?'':Math.round(1000*n/sum)/10)}))
+}
+cv.onclick=e=>{if(pts.length===4)return;let x=Math.round(e.offsetX*cv.width/cv.clientWidth);if(pts.length&&x<=pts.at(-1)){ $('msg').textContent='왼쪽에서 오른쪽 순서로 클릭하세요. 필요하면 위치 다시 지정을 누르세요.';return}
+ pts.push(x);if(pts.length===4){ctx.drawImage(img,0,0);let a=measure(ctx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,pts);a.forEach((r,j)=>r.forEach((n,i)=>$('v'+j+i).value=n))}paint()}
+$('grid').oninput=$('keyword').oninput=()=>$('ok').checked=false
+function save(skip){
+ const term=$('keyword').value.trim();if(!term)return notice('검색어를 입력하세요.')
+ let a=Array.from(document.querySelectorAll('td input'),e=>skip?'':e.value)
+ if(!skip){
+ if(!$('ok').checked)return notice('검색어와 비율을 확인하고 체크하세요.')
+ for(const [s,n] of [[0,2],[2,7],[9,2],[11,7]]){let v=a.slice(s,s+n);if(v.some(x=>x===''||+x<0||+x>100)||Math.abs(v.reduce((t,x)=>t+Number(x),0)-100)>1.01)return notice('빈칸과 성별·연령별 합계를 확인하세요.')}
+ }
+ const p=state.q[state.i]
+ if(!p)return
+ const dev=$('blue').value
+ if(!skip&&!dev)return notice('원본의 색상 범례를 확인해 주세요.')
+ const now=new Date().toISOString()
+ try{
+  if(skip)delayIds.add(p.id)
+  else{
+   const dist={day:now.slice(0,10),keyword:term}
+   const n=a.map(Number)
+   dist[dev]=[n.slice(0,2),n.slice(2,9)]
+   dist[dev==='pc'?'mobile':'pc']=[n.slice(9,11),n.slice(11)]
+   localStorage.setItem(key(p.id),JSON.stringify([dist]));delayIds.delete(p.id)
+  }
+  state.rows.push([p.id,term,skip?'보류':'검토 완료',now,...a,dev])
+  localStorage.setItem('fl.queue.rows',JSON.stringify(state.rows))
+ }catch{return notice('저장 실패 · 브라우저 저장 공간을 확인하세요.')}
+ notice(p.name+' 기록 완료');redraw(state.q[state.i+1]?.id)
+}
+$('skip').onclick=()=>save(true);$('save').onclick=()=>save(false)
+$('csv').onclick=()=>{let rows=[['채널ID','검색어','상태','기록시각 UTC',...colors.flatMap(c=>names.map(n=>c+' '+n+' (%)')),'파랑 기기'],...state.rows];download(rows,'findlist-search.csv')}
+function download(rows,name){let csv=rows.map(r=>r.map(x=>'"'+(/^[=+@-]/.test(x)?"'":'')+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+</script></html>
