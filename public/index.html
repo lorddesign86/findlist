@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>파인리스트 · 유튜브 크리에이터 검색</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<aside>
+<a href="#home" class="logo"><i></i>findlist</a>
+<nav>
+<small>워크스페이스</small>
+<a href="#home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-7H9v7H3Z"/></svg>홈</a>
+<small>인플루언서 찾기</small>
+<a href="#channels"><svg viewBox="0 0 24 24" style="fill:#ff3347;stroke:none"><rect x="0" y="4" width="24" height="16" rx="5"/><path fill="white" d="M10 8v8l7-4Z"/></svg>유튜브</a>
+<a href="#ads"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="15" rx="3"/><path d="M10 9v7l6-3.5Z"/></svg>광고 라이브러리</a>
+<small>서비스</small>
+<a href="/studio.html"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M9 9v12"/></svg>전체 기능 미리보기</a>
+</nav>
+</aside>
+<main>
+<header><span id="crumb"></span><span class="source">YouTube</span></header>
+<div class="page">
+<section id="intro">
+<h1 id="title">크리에이터 검색</h1>
+<form id="search">
+<div class="searchbox"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" id="keyword" maxlength="100" placeholder="채널명, 핸들, 영상 제목 또는 키워드" aria-label="검색어"><button class="primary">검색</button></div>
+<div class="filters">
+<select id="category" aria-label="분야"><option value="">전체 분야</option></select>
+<select id="min" aria-label="구독자"><option value="">구독자 전체</option><option value="1000">1천 명 이상</option><option value="10000">1만 명 이상</option><option value="50000">5만 명 이상</option><option value="100000">10만 명 이상</option><option value="500000">50만 명 이상</option></select>
+<select id="days" aria-label="게시 기간"><option value="">게시 기간 전체</option><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select>
+<button type="reset">초기화</button>
+</div>
+</form>
+</section>
+<div id="result" aria-live="polite"></div>
+</div></main>
+<dialog id="popup"><button class="close" aria-label="닫기">×</button><div id="content"></div></dialog>
+</body></html>
