@@ -37,8 +37,14 @@
 <div class="filters">
 <select id="category" aria-label="분야"><option value="">전체 분야</option></select>
 <a class="budget" href="/studio.html#budget"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 15l6 6 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M7 8l1.5 5 1.5-4 1.5 4L13 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>예산검색 <sup>예시</sup></a><button type="button" id="more" aria-expanded="false">상세검색 ＋</button>
-<div id="extra" hidden><select id="min" aria-label="구독자"><option value="">구독자 전체</option><option value="1000">1천 명 이상</option><option value="10000">1만 명 이상</option><option value="50000">5만 명 이상</option><option value="100000">10만 명 이상</option><option value="500000">50만 명 이상</option></select>
-<select id="days" aria-label="게시 기간"><option value="">게시 기간 전체</option><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select>
+<div id="extra" hidden>
+<label>구독자 수 (명)<span><input type="number" min="0" max="1000000000" id="min" aria-label="최소 구독자" placeholder="최소"><i class="channelOnly">–</i><input class="channelOnly" type="number" min="1" max="1000000000" id="max" aria-label="최대 구독자" placeholder="최대"></span></label>
+<label class="channelOnly">영상 평균 조회수 (회)<span><input type="number" min="0" max="100000000000" id="low" aria-label="최소 평균 조회수" placeholder="최소">–<input type="number" min="1" max="100000000000" id="high" aria-label="최대 평균 조회수" placeholder="최대"></span></label>
+<label>최근 게시일<select id="days"><option value="">기간 전체</option><option value="7">최근 7일</option><option value="14">최근 14일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select></label>
+<label class="channelOnly">유료 광고 표시<select id="paid"><option value="">전체</option><option value="yes">표시 영상 있음</option><option value="none">표시 영상 없음</option></select></label>
+<label class="channelOnly">광고 문의<select id="contact"><option value="">전체 채널</option><option value="yes">공개 문의 메일 있음</option></select></label>
+<label class="channelOnly">제외 키워드<input id="exclude" placeholder="채널명·핸들·영상 제목에서 제외" maxlength="80"></label>
+<small class="channelOnly">평균 조회수와 광고 표시는 채널별 최근 수집 영상 최대 50편 기준입니다.</small><button class="primary">조건으로 검색</button>
 </div><button type="reset">초기화</button>
 <button id="remember" type="button">조건 저장</button></div>
 </form>

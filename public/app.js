@@ -20,8 +20,8 @@ function thumbs(p){
   return '<div class="thumbs">'+p.videos.map(v=>'<button class="tile" data-channel="'+escapeText(p.id)+'" data-video="'+escapeText(v.id)+'" aria-label="영상 상세 '+date(v.date)+'"><img loading="lazy" alt="" src="'+image(v.image)+'"><span>조회 '+num(v.views)+'<br>'+date(v.date)+'</span></button>').join('')+'</div>'
 }
 function cards(rows){
-  return rows.map(p=>'<section class="panel"><div class="person yprofile">'+pickButton(p)+profile(p,true)+'<div class="yactions">'+saveButton(p)+collect(p)+'<button class="primary" data-channel="'+escapeText(p.id)+'">채널 상세</button></div></div>'+
-    stats([['구독자',num(p.subscribers)],['누적 조회수',num(p.views)],['공개 영상',num(p.total)],['최근 게시일',date(p.latest)],...(p.sample!=null?[['광고 표시 / 수집 영상',num(p.paidCount)+' / '+num(p.sample)]]:[])])+thumbs(p)+'</section>').join('')
+  return rows.map(p=>'<section class="panel"><div class="person yprofile">'+pickButton(p)+profile(p,true)+'<div class="yactions">'+(p.contact?'<small>공개 메일 있음</small>':'')+saveButton(p)+collect(p)+'<button class="primary" data-channel="'+escapeText(p.id)+'">채널 상세</button></div></div>'+
+    stats([['구독자',num(p.subscribers)],['누적 조회수',num(p.views)],...(p.average!==undefined?[['평균 조회수',num(p.average)]]:[['공개 영상',num(p.total)]]),['최근 게시일',date(p.latest)],...(p.sample!=null?[['광고 표시 / 수집 영상',num(p.paidCount)+' / '+num(p.sample)]]:[])])+thumbs(p)+'</section>').join('')
 }
 function table(rows, offset){
   return '<div class="scroll panel"><table><thead><tr><th>'+(active.section==='home'?'#':'비교')+'</th><th>크리에이터</th><th>구독자</th><th>누적 조회수</th><th>공개 영상</th><th>최근 게시일</th></tr></thead><tbody>'+
@@ -47,6 +47,20 @@ function change(values){
   if(hash===location.hash) render()
   else location.hash=hash
 }
+const advancedKeys=['max','low','high','paid','contact','exclude']
+const fields=['category','min','days',...advancedKeys]
+function caption(k,v){
+ const names={min:'구독자 '+num(v)+'명 이상',max:'구독자 '+num(v)+'명 이하',low:'평균 조회 '+num(v)+'회 이상',high:'평균 조회 '+num(v)+'회 이하',days:'최근 '+v+'일',contact:'공개 문의 메일 있음',paid:v==='yes'?'광고 표시 있음':'광고 표시 없음',exclude:'제외 · '+v}
+ return names[k]||v
+}
+function filters(){
+ const data={}
+ for(const k of fields)data[k]=$(k)?.value.trim()||''
+ if((data.max&&+data.max<+data.min)||(data.high&&+data.high<+data.low)){
+  extra(true);tell('최댓값을 최솟값 이상으로 입력해 주세요.');return null
+ }
+ return data
+}
 async function render(){
   const serial=++requestId
   if($('popup').open) $('popup').close()
@@ -56,18 +70,19 @@ async function render(){
   const params=new URLSearchParams(query)
   const page=home?1:Math.min(10000,Math.max(1,parseInt(params.get('page'))||1))
   active={section,page,order:home?'subs':params.get('order')||(library?'recent':'subs'),view:params.get('view')==='table'?'table':'cards'}
-  for(const id of ['category','min','days','keyword']){
+  for(const id of [...fields,'keyword']){
     const name=id==='keyword'?'q':id
-    $(id).value=home?'':params.get(name)||''
+    $(id).value=home||(library&&advancedKeys.includes(name))?'':params.get(name)||''
     active[name]=$(id).value
   }
-  extra(!!(active.min||active.days))
+  document.body.classList.toggle('library',library)
+  extra(fields.slice(1).some(k=>active[k]))
   document.body.classList.toggle('home',home)
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.getAttribute('href')===(['#ads?order=views','#channels?order=subs&view=table'].includes(location.hash)?location.hash:'#'+section)))
   $('title').textContent=home?'크리에이터 검색':labels[section]
   $('crumb').textContent='파인리스트　/　'+labels[section]
   $('keyword').placeholder=library?'광고 영상 제목 또는 채널명':'채널명, 핸들, 영상 제목 또는 키워드'
-  $('chips').innerHTML=['q','category','min','days'].filter(k=>active[k]).map(k=>'<button data-clear="'+k+'">'+escapeText(k==='min'?'구독자 '+num(active[k])+'명 이상':k==='days'?'최근 '+active[k]+'일':active[k])+' ×</button>').join('')
+  $('chips').innerHTML=['q',...fields].filter(k=>active[k]).map(k=>'<button data-clear="'+k+'">'+escapeText(caption(k,active[k]))+' ×</button>').join('')
   $('result').innerHTML='<div class="panel">채널 데이터를 불러오는 중입니다…</div>'
   try{
     const {rows,count,classified}=await read(active)
@@ -77,7 +92,7 @@ async function render(){
     for(const option of Array.from($('category').options).slice(1,5))option.disabled=!classified
     const size=library?24:12
     const pages=Math.ceil(count/size)
-    const options=library?[['recent','최신순'],['views','조회수순']]:[['subs','구독자순'],['recent','최근 게시순'],['views','누적 조회수순']]
+    const options=library?[['recent','최신순'],['views','조회수순']]:[['subs','구독자순'],['recent','최근 게시순'],['views','누적 조회수순'],['average','평균 조회수순'],['paid','광고 표시 많은 순']]
     const control='<select class="right" id="sort" aria-label="정렬">'+options.map(([k,v])=>'<option value="'+k+'" '+(active.order===k?'selected':'')+'>'+v+'</option>').join('')+'</select>'
     const title=home?'<h2>인기 크리에이터</h2><small>구독자 기준 상위 5개</small><a class="right link" href="#channels">전체 '+num(count)+'개 보기 →</a>':
       '<h2>'+num(count)+(library?'개 광고 표시 영상':'개 채널')+'</h2>'+control+(library?'':'<div class="views"><button data-view="cards" aria-pressed="'+(active.view==='cards')+'">▦ 카드</button><button data-view="table" aria-pressed="'+(active.view==='table')+'">☷ 표</button></div>')
@@ -155,7 +170,8 @@ $('popup').onclose=()=>{detailId++;currentDetail=null}
 document.querySelector('.close').onclick=()=>$('popup').close()
 $('search').onsubmit=e=>{
   e.preventDefault()
-  change({section:active.section==='ads'?'ads':'channels',page:1,q:$('keyword').value.trim(),category:$('category').value,min:$('min').value,days:$('days').value})
+  const data=filters()
+  if(data)change({section:active.section==='ads'?'ads':'channels',page:1,q:$('keyword').value.trim(),...data})
 }
 $('search').onreset=()=>{extra(false);if(active.section!=='home')location.hash=active.section}
 const picks=new Map()
@@ -209,10 +225,10 @@ $('remember').onclick=()=>{
   const section=active.section==='ads'?'ads':'channels'
   const data={section,q:$('keyword').value.trim(),page:1,order:active.order,view:active.view}
   let parts=[labels[section],data.q]
-  for(const key of ['category','min','days']){
-    data[key]=$(key).value
-    if(data[key])parts.push($(key).selectedOptions[0].text)
-  }
+  const f=filters()
+  if(!f)return
+  Object.assign(data,f)
+  for(const key of fields)if(data[key])parts.push(caption(key,data[key]))
   if(!parts.slice(1).some(Boolean))return tell('검색어나 필터를 먼저 선택해 주세요.')
   const label=parts.filter(Boolean).join('  ·  ')
   const idx=queries.findIndex(x=>x.label===label)
@@ -252,7 +268,7 @@ document.addEventListener('click',async e=>{
     persistList('channels',saved)
   }
   if(d.remove!=null){queries.splice(+d.remove,1);searches();persistList('queries',queries)}
-  if(d.query!=null){$('popup').close();change(queries[+d.query].data)}
+  if(d.query!=null){$('popup').close();change({...Object.fromEntries(advancedKeys.map(k=>[k,''])),...queries[+d.query].data})}
   if(d.drop){picks.delete(d.drop);drawTray()}
   if(b.id==='compare'){
     showBox('채널 데이터를 불러오는 중입니다…')
