@@ -7,7 +7,7 @@
 <div id="queue"></div></section><section id="work"><h2>검색 대상</h2><div class="row"><b id="pos"></b><input id="keyword" maxlength="30"><button id="copy">한 건 복사</button><button class="primary" id="batch">최대 5개 복사</button><a href="https://ads.naver.com/" target="_blank" rel="noopener">네이버 광고 열기 ↗</a><button id="skip">보류</button></div><div id="batchList"></div>
 <small>네이버 검색광고 → 도구 → 키워드 도구에서 붙여넣고 조회하세요. 결과 순서가 다르면 목록에서 해당 채널을 눌러 선택하세요.</small></section>
 <section><h2>2　성별과 나이대 그래프를 한 번에 캡처</h2>
-<p>Win + Shift + S로 두 차트만 좌우로 함께 캡처한 뒤 여기에서 Ctrl + V를 누르세요. 가로축 글자까지 포함하고 마우스 도움말은 닫아 주세요.</p>
+<p>Win + Shift + S로 두 차트만 좌우로 함께 캡처한 뒤 여기에서 Ctrl + V를 누르세요. 붙여넣으면 비율을 자동으로 채웁니다. 가로축 글자까지 포함하고 마우스 도움말은 닫아 주세요.</p>
 <div class="row"><input id="file" type="file" accept="image/*"><button id="reset">위치 다시 지정</button></div>
 <div id="msg" role="status">이미지를 붙여넣거나 파일을 선택하세요.</div><div id="stage"><canvas id="cv" hidden></canvas></div></section>
 <section><h2>3　비율 확인 및 저장</h2><div id="grid"></div>
@@ -96,7 +96,7 @@ $('batch').onclick=async()=>{
 $('exportQ').onclick=()=>download([['채널ID','채널명','추천 검색어','누락 항목'],...state.q.map(p=>[p.id,p.name,term(p),p.gaps.join(' / ')])],'findlist-missing.csv')
 redraw();sync()
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('keyword').value.trim());notice('복사했습니다.')}catch{$('keyword').select();document.execCommand('copy')}}
-async function load(f){if(!f)return;clearPic();try{img=await createImageBitmap(f);cv.width=img.width;cv.height=img.height;cv.hidden=false;paint()}catch{$('msg').textContent='이미지를 읽지 못했습니다.'}}
+async function load(f){if(!f)return;clearPic();notice("");try{img=await createImageBitmap(f);cv.width=img.width;cv.height=img.height;cv.hidden=false;paint();autoRead()}catch{$('msg').textContent='이미지를 읽지 못했습니다. 파일을 다시 선택하세요.'}}
 document.onpaste=e=>{const f=e.clipboardData.files[0];if(f?.type.startsWith('image/')){e.preventDefault();load(f)}}
 $('file').onchange=e=>load(e.target.files[0])
 function paint(){
@@ -104,6 +104,74 @@ function paint(){
  $('msg').textContent=pts.length<4?(pts.length+1)+'/4　가로축의 '+['남성','여성','0–12','50 이상'][pts.length]+' 글자 가운데를 클릭하세요.':'아래 비율이 원본과 맞는지 확인하세요.'
 }
 $('reset').onclick=()=>{if(img){pts=[];blank();paint()}}
+function detectBars(data,w,h){
+ const bars=[],base=new Uint32Array(h)
+ for(let x=0;x<w;x++){
+  let run=0,prev=-1
+  for(let y=0;y<h;y++){
+   const k=4*(y*w+x),r=data[k],g=data[k+1],b=data[k+2]
+   const c=b>185&&b-g>55&&g-r>20&&r<130?0:g>140&&g-r>75&&g-b>5&&b>80?1:-1
+   if(prev!==c&&run>=3){bars.push({x,c:prev,y,n:run});base[y]++}
+   run=c<0?0:c===prev?run+1:1;prev=c
+  }
+ }
+ let y0=0
+ for(let y=1;y<h;y++)if(base[y]>base[y0])y0=y
+ const rect=[]
+ for(const b of bars.filter(b=>Math.abs(b.y-y0)<=2)){
+  const last=rect.at(-1)
+  if(last&&last.c===b.c&&last.end+1===b.x){last.end=b.x;last.height=Math.max(last.height,b.n)}
+  else rect.push({start:b.x,end:b.x,c:b.c,height:b.n})
+ }
+ const R=rect.map(r=>({...r,x:(r.start+r.end)/2,width:r.end-r.start+1})).filter(r=>r.width>=3)
+ if(R.length<8)return null
+ const [a,b,c,d]=R
+ if(a.c!==0||b.c!==1||c.c!==0||d.c!==1)return null
+ const male=(a.x+b.x)/2,female=(c.x+d.x)/2,gap=female-male,step=gap*2/7
+ if(gap<45||Math.abs((b.x-a.x)/gap-.3)>.11||Math.abs((d.x-c.x)/gap-.3)>.11)return null
+ const thin=R.slice(4),total=a.height+c.height
+ if(Math.abs((b.height+d.height)/total-1)>.07)return null
+ const centers=thin.map(t=>t.x+(t.c?-1:1)*step*.15)
+ let best=null
+ for(let skip=0;skip<=3;skip++){
+  const anchor=centers[0]-skip*step
+  const indices=centers.map(x=>Math.round((x-anchor)/step))
+  if(indices.some(i=>i<0||i>6))continue
+  const start=centers.reduce((sum,x,i)=>sum+x-indices[i]*step,0)/centers.length
+  if(start-step/2<female+gap/2||start+6.5*step>w+4)continue
+  if(centers.some((x,i)=>Math.abs(x-start-indices[i]*step)>step*.12))continue
+  let score=0
+  for(let n=0;n<=7;n++){
+   const mid=Math.round(start+(n-.5)*step)
+   let mx=0
+   for(let x=Math.max(0,mid-4);x<=Math.min(w-1,mid+4);x++){
+    let hits=0
+    for(let y=Math.max(0,y0-total);y<y0;y++){
+     const k=(y*w+x)*4
+     if(data[k]>188&&data[k]<248&&data[k+2]>=data[k]&&data[k+2]-data[k]<28)hits++
+    }
+    mx=Math.max(mx,hits)
+   }
+   score+=mx
+  }
+  let side=Math.abs((start+6.5*step)-(w-(male-gap/2)+gap*.17))
+  score-=side*0.04
+  if(!best||score>best.score)best={start,score,indices}
+ }
+ if(!best)return null
+ const raw=[[a.height,c.height,...Array(7).fill(0)],[b.height,d.height,...Array(7).fill(0)]]
+ for(const [i,t] of thin.entries())raw[t.c][2+best.indices[i]]=t.height
+ if(raw.some(v=>Math.abs(v.slice(2).reduce((a,b)=>a+b,0)/total-1)>.075))return null
+ return raw.map(v=>[v.slice(0,2),v.slice(2)].flatMap(g=>{const sum=g.reduce((a,b)=>a+b,0);return g.map(n=>Math.round(n*1000/sum)/10)}))
+}
+function autoRead(){
+ const a=detectBars(ctx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height)
+ if(!a){$('msg').textContent='자동 인식이 어려워요. 1/4 남성 글자 가운데를 눌러 주세요.';return}
+ pts=[0,0,0,0]
+ a.forEach((r,j)=>r.forEach((n,i)=>$('v'+j+i).value=n))
+ $('msg').textContent='자동 인식 완료 · 아래 비율을 확인하세요. 값이 다르면 위치 다시 지정을 누르세요.'
+ notice('')
+}
 function measure(data,w,h,P){
  const values=[[],[]]
  for(let i=0;i<9;i++){
