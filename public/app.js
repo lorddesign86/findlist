@@ -4,6 +4,17 @@ const choices = ['경제·재테크','생활정보','문화·엔터테인먼트'
 for (const name of choices) $('category').add(new Option(name,name))
 const escapeText = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const num = n => n == null ? '—' : Number(n).toLocaleString('ko-KR')
+function shortCount(value,unit=''){
+ if(value==null||value===''||!Number.isFinite(Number(value)))return '—'
+ const n=Number(value)
+ for(const [scale,label] of [[1e12,'조'],[1e8,'억'],[1e4,'만'],[1e3,'천']]){
+  if(n>=scale || (scale>=1e8&&n>=scale-5*scale/1e6) || (scale===1e4&&n>=9950)){
+   const shown=Math.round(n*10/scale)/10
+   return shown.toLocaleString('ko-KR',{maximumFractionDigits:1})+label+unit
+  }
+ }
+ return num(Math.round(n))+unit
+}
 const date = value => value ? new Date(value).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}) : '—'
 const image = url => /^https:\/\/[a-z0-9.-]+\.(ytimg\.com|ggpht\.com|googleusercontent\.com)\//i.test(url) ? escapeText(url) : ''
 const stats = entries => '<div class="stats">'+entries.map(([label,val])=>'<div><small>'+label+'</small><b>'+escapeText(val)+'</b></div>').join('')+'</div>'
@@ -17,18 +28,18 @@ function profile(p, clickable=false){
   return '<'+tag+' class="person" '+(clickable?'data-channel="'+escapeText(p.id)+'"':'')+'><img alt="" src="'+image(p.image)+'"><div><strong>'+escapeText(p.name)+'</strong><small><em>'+categories(p)+'</em> '+escapeText(p.handle||'')+'</small></div></'+tag+'>'
 }
 function thumbs(p){
-  return '<div class="thumbs">'+p.videos.map(v=>'<button class="tile" data-channel="'+escapeText(p.id)+'" data-video="'+escapeText(v.id)+'" aria-label="영상 상세 '+date(v.date)+'"><img loading="lazy" alt="" src="'+image(v.image)+'"><span>조회 '+num(v.views)+'<br>'+date(v.date)+'</span></button>').join('')+'</div>'
+  return '<div class="thumbs">'+p.videos.map(v=>'<button class="tile" data-channel="'+escapeText(p.id)+'" data-video="'+escapeText(v.id)+'" aria-label="영상 상세 '+date(v.date)+'"><img loading="lazy" alt="" src="'+image(v.image)+'"><span>조회 '+shortCount(v.views,'회')+'<br>'+date(v.date)+'</span></button>').join('')+'</div>'
 }
 function cards(rows){
   return rows.map(p=>'<section class="panel"><div class="person yprofile">'+pickButton(p)+profile(p,true)+'<div class="yactions">'+(p.contact?'<small>공개 메일 있음</small>':'')+saveButton(p)+collect(p)+'<button class="primary" data-channel="'+escapeText(p.id)+'">채널 상세</button></div></div>'+
-    stats([['구독자',num(p.subscribers)],['누적 조회수',num(p.views)],...(p.average!==undefined?[['평균 조회수',num(p.average)]]:[['공개 영상',num(p.total)]]),['최근 게시일',date(p.latest)],...(p.sample!=null?[['광고 표시 / 수집 영상',num(p.paidCount)+' / '+num(p.sample)]]:[])])+thumbs(p)+'</section>').join('')
+    stats([['구독자',shortCount(p.subscribers,'명')],['누적 조회수',shortCount(p.views,'회')],...(p.average!==undefined?[['평균 조회수',shortCount(p.average,'회')]]:[['공개 영상',shortCount(p.total,'편')]]),['최근 게시일',date(p.latest)],...(p.sample!=null?[['광고 표시 / 수집 영상',num(p.paidCount)+' / '+num(p.sample)]]:[])])+thumbs(p)+'</section>').join('')
 }
 function table(rows, offset){
   return '<div class="scroll panel"><table><thead><tr><th>'+(active.section==='home'?'#':'비교')+'</th><th>크리에이터</th><th>구독자</th><th>누적 조회수</th><th>공개 영상</th><th>최근 게시일</th></tr></thead><tbody>'+
-    rows.map((p,i)=>'<tr><td>'+(active.section==='home'?offset+i+1:pickButton(p))+'</td><td><div class="tableperson">'+profile(p,true)+saveButton(p)+'</div></td><td>'+num(p.subscribers)+'</td><td>'+num(p.views)+'</td><td>'+num(p.total)+'</td><td>'+date(p.latest)+'</td></tr>').join('')+'</tbody></table></div>'
+    rows.map((p,i)=>'<tr><td>'+(active.section==='home'?offset+i+1:pickButton(p))+'</td><td><div class="tableperson">'+profile(p,true)+saveButton(p)+'</div></td><td>'+shortCount(p.subscribers,'명')+'</td><td>'+shortCount(p.views,'회')+'</td><td>'+shortCount(p.total,'편')+'</td><td>'+date(p.latest)+'</td></tr>').join('')+'</tbody></table></div>'
 }
 function ads(rows){
-  return '<div class="ads">'+rows.map(v=>'<button class="ad" data-channel="'+escapeText(v.channel_id)+'" data-video="'+escapeText(v.id)+'"><span class="admark">광고 표시</span><img loading="lazy" src="'+image(v.image)+'" alt=""><div><strong>'+escapeText(v.name)+'</strong><small>'+escapeText(v.author)+' · 조회 '+num(v.views)+' · '+date(v.date)+'</small></div></button>').join('')+'</div>'
+  return '<div class="ads">'+rows.map(v=>'<button class="ad" data-channel="'+escapeText(v.channel_id)+'" data-video="'+escapeText(v.id)+'"><span class="admark">광고 표시</span><img loading="lazy" src="'+image(v.image)+'" alt=""><div><strong>'+escapeText(v.name)+'</strong><small>'+escapeText(v.author)+' · 조회 '+shortCount(v.views,'회')+' · '+date(v.date)+'</small></div></button>').join('')+'</div>'
 }
 let active, requestId=0, currentDetail, detailId=0
 async function read(params){
@@ -117,15 +128,15 @@ function analysisPanel(p){
   const known=recent.filter(x=>x.views!=null)
   const peak=Math.max(1,...known.map(x=>x.views))
   const bars=recent.map(x=>'<button data-channel="'+escapeText(p.id)+'" data-video="'+escapeText(x.id)+'" aria-label="'+date(x.date)+' 조회 '+num(x.views)+'" title="'+date(x.date)+' · 조회 '+num(x.views)+'"><i style="height:'+(x.views?Math.max(2,100*x.views/peak):0)+'%"></i></button>').join('')
-  return (known.length?'<section class="chart"><b>영상별 조회수</b><small>최근 '+recent.length+'편 · 최고 '+num(Math.max(...recent.map(x=>x.views||0)))+'회</small><div>'+bars+'</div><footer>'+date(recent[0].date)+'<span>'+date(recent.at(-1).date)+'</span></footer></section>':'')+
+  return (known.length?'<section class="chart"><b>영상별 조회수</b><small>최근 '+recent.length+'편 · 최고 '+shortCount(Math.max(...recent.map(x=>x.views||0)),'회')+'</small><div>'+bars+'</div><footer>'+date(recent[0].date)+'<span>'+date(recent.at(-1).date)+'</span></footer></section>':'')+
     '<div class="row"><h2>채널 영상</h2><button id="reportView">표 보기</button><small id="matches"></small><label class="right"><input type="checkbox" id="paidOnly"> 광고 표시만 ('+p.videos.filter(x=>x.paid===true).length+')</label><select id="videoSort" aria-label="영상 정렬"><option>최신순</option><option value="views">조회수순</option></select></div><input id="within" type="search" aria-label="채널 내 영상 검색" placeholder="영상 제목 검색"><div id="gallery"></div>'
 }
 function displayDetail(p,video){
   const v=p.videos.find(item=>item.id===video)
   const email=p.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email) ? '<a class="link" href="mailto:'+encodeURIComponent(p.email)+'">광고 문의</a>':''
   const summary=v?'<img class="cover" alt="" src="'+image(v.image)+'"><h2>'+escapeText(v.name)+'</h2>'+
-    stats([['게시일',date(v.date)],['조회수',num(v.views)],['좋아요',num(v.likes)],['댓글',num(v.comments)],['유료 광고 표시',v.paid===true?'표시됨':v.paid===false?'표시 없음':'미확인']])+'<button data-channel="'+escapeText(p.id)+'">채널 상세 보기</button>':
-    stats([['구독자',num(p.subscribers)],['누적 조회수',num(p.views)],['공개 영상',num(p.total)],['개설일',date(p.created)]])+'<small>최근 수집 '+date(p.updated)+'</small>'
+    stats([['게시일',date(v.date)],['조회수',shortCount(v.views,'회')],['좋아요',shortCount(v.likes,'개')],['댓글',shortCount(v.comments,'개')],['유료 광고 표시',v.paid===true?'표시됨':v.paid===false?'표시 없음':'미확인']])+'<button data-channel="'+escapeText(p.id)+'">채널 상세 보기</button>':
+    stats([['구독자',shortCount(p.subscribers,'명')],['누적 조회수',shortCount(p.views,'회')],['공개 영상',shortCount(p.total,'편')],['개설일',date(p.created)]])+'<small>최근 수집 '+date(p.updated)+'</small>'
   $('content').innerHTML='<div class="reportHead"><div><small>YOUTUBE　 /　'+(v?'영상 분석':'채널 리포트')+'</small>'+profile(p)+'</div><div class="yactions">'+saveButton(p)+collect(p)+email+'</div></div>'+summary+analysisPanel(p)
   let listing=false
   $('reportView').onclick=()=>{listing=!listing;$('reportView').textContent=listing?'이미지 보기':'표 보기';refresh()}
@@ -276,7 +287,7 @@ document.addEventListener('click',async e=>{
     try{
       const rows=await Promise.all([...picks.keys()].map(target=>read({section:'detail',target})))
       if(serial!==detailId)return
-      const fields=[['구독자',p=>num(p.subscribers)],['누적 조회수',p=>num(p.views)],['공개 영상',p=>num(p.total)],['최근 게시일',p=>date(p.videos[0]?.date)],['광고 표시 / 수집 영상',p=>p.videos.filter(x=>x.paid===true).length+' / '+p.videos.length]]
+      const fields=[['구독자',p=>shortCount(p.subscribers,'명')],['누적 조회수',p=>shortCount(p.views,'회')],['공개 영상',p=>shortCount(p.total,'편')],['최근 게시일',p=>date(p.videos[0]?.date)],['광고 표시 / 수집 영상',p=>p.videos.filter(x=>x.paid===true).length+' / '+p.videos.length]]
       showBox('<h2>채널 비교</h2><p class="hint">채널별 최근 수집 영상 최대 50편 기준</p><div class="scroll"><table><thead><tr><th>항목</th>'+rows.map(p=>'<th>'+profile(p,true)+'</th>').join('')+'</tr></thead><tbody>'+fields.map(([label,fn])=>'<tr><td>'+label+'</td>'+rows.map(p=>'<td>'+fn(p)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>')
     }catch(err){if(serial===detailId)$('content').textContent=err.message}
   }
@@ -345,7 +356,7 @@ document.addEventListener('click',e=>{
 })
 function collect(p){return '<button data-collect="'+escapeText(p.id)+'" data-name="'+escapeText(p.name)+'">프로젝트 담기</button>'}
 function reportRows(p,items){
- return '<div class="scroll"><table><thead><tr><th>영상</th><th>게시일</th><th>조회수</th><th>좋아요</th><th>댓글</th><th>광고 표시</th></tr></thead><tbody>'+items.map(v=>'<tr><td><button class="videoRow" data-channel="'+escapeText(p.id)+'" data-video="'+escapeText(v.id)+'"><img loading="lazy" alt="" src="'+image(v.image)+'"><span>'+escapeText(v.name)+'</span></button></td><td>'+date(v.date)+'</td><td>'+num(v.views)+'</td><td>'+num(v.likes)+'</td><td>'+num(v.comments)+'</td><td>'+(v.paid===true?'표시됨':v.paid===false?'표시 없음':'미확인')+'</td></tr>').join('')+'</tbody></table></div>'
+ return '<div class="scroll"><table><thead><tr><th>영상</th><th>게시일</th><th>조회수</th><th>좋아요</th><th>댓글</th><th>광고 표시</th></tr></thead><tbody>'+items.map(v=>'<tr><td><button class="videoRow" data-channel="'+escapeText(p.id)+'" data-video="'+escapeText(v.id)+'"><img loading="lazy" alt="" src="'+image(v.image)+'"><span>'+escapeText(v.name)+'</span></button></td><td>'+date(v.date)+'</td><td>'+shortCount(v.views,'회')+'</td><td>'+shortCount(v.likes,'개')+'</td><td>'+shortCount(v.comments,'개')+'</td><td>'+(v.paid===true?'표시됨':v.paid===false?'표시 없음':'미확인')+'</td></tr>').join('')+'</tbody></table></div>'
 }
 
 if(!$('report')){
