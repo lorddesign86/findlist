@@ -1,6 +1,6 @@
 'use strict'
 const reportRoot=$('report')
-const sections=['최근 영상','협업 브랜드','영상 성과','검색자 분포','광고 단가','채널 분석','유사 채널']
+const sections=['최근 영상','협업 브랜드','영상 성과','검색 관심층 분석','광고 단가','채널 분석','유사 채널']
 const targetId=new URLSearchParams(location.search).get('target')
 const esc=escapeText
 const paidRows=arr=>arr.filter(v=>v.paid===true)
@@ -91,33 +91,27 @@ function drawAudience(record){
  return '<div class="audGrid">'+demoGroups.map(([name,labels],g)=>{
  const sets=[record.pc?.[g],record.mobile?.[g]]
  const has=sets.some(a=>validDist(a,labels.length))
- return '<section><h3>'+name+' 비율</h3>'+(has?labels.map((l,i)=>'<div class="audLine"><b>'+l+'</b><div>'+sets.map((a,j)=>validDist(a,labels.length)?'<div class="audBar"><span><i class="device'+j+'" style="width:'+a[i]+'%"></i></span><strong aria-label="'+(j?'모바일':'PC')+' '+a[i]+'%">'+a[i]+'%</strong></div>':'').join('')+'</div></div>').join(''):'<p class="hint">등록된 비율이 없습니다.</p>')+'</section>'
+ return '<section><h3>'+name+' 비율</h3>'+(has?labels.map((l,i)=>'<div class="audLine"><b>'+l+'</b><div>'+sets.map((a,j)=>validDist(a,labels.length)?'<div class="audBar"><span><i class="device'+j+'" style="width:'+a[i]+'%"></i></span><strong aria-label="'+(j?'모바일':'PC')+' '+a[i]+'%">'+a[i]+'%</strong></div>':'').join('')+'</div></div>').join(''):'<p class="hint">확인된 데이터가 없습니다.</p>')+'</section>'
  }).join('')+'</div>'
 }
 function audience(p,pane){
- const key='naver.dist.'+p.id
- const record=stored(key)[0]||{}
- const form=['pc','mobile'].map((d,j)=>'<fieldset><legend>'+(j?'모바일':'PC')+'</legend>'+demoGroups.map(([name,labels],g)=>'<div class="audInputs">'+labels.map((label,i)=>'<label>'+label+'<input type="number" step="any" min="0" max="100" id="'+d+g+i+'" value="'+esc(record[d]?.[g]?.[i]??'')+'"></label>').join('')+'</div>').join('')+'</fieldset>').join('')
- pane.innerHTML='<h2>네이버 검색자 분포</h2><p class="hint">네이버에서 해당 키워드를 검색한 이용자 기준입니다. 유튜브 시청자 구성과 다를 수 있습니다.</p>'+
- (record.keyword?'<div class="audLegend"><b>'+esc(record.keyword)+'</b><small>확인일 '+esc(record.day)+' · 직접 입력</small>'+(record.pc?.some(Boolean)?'<span><i class="device0"></i>PC</span>':'')+(record.mobile?.some(Boolean)?'<span><i class="device1"></i>모바일</span>':'')+'</div>':'')+drawAudience(record)+
- '<details class="audEdit"><summary>검색자 비율 '+(record.keyword?'수정':'입력')+'</summary><p class="hint">네이버 검색광고 키워드 도구에서 확인한 값만 입력하세요. 기기별로 성별 또는 연령대 한 묶음을 모두 입력하고, 모르는 묶음은 비워 두세요. 이 브라우저에만 저장됩니다.</p><form id="audForm"><div class="rf"><label>확인한 키워드 <input id="audKeyword" required maxlength="100" value="'+esc(record.keyword||p.name)+'"></label><label>확인일 <input id="audDay" required type="date" value="'+esc(record.day||new Date(Date.now()+32400000).toISOString().slice(0,10))+'"></label></div>'+form+'<div class="row"><button class="primary">비율 저장</button><small id="audErr" role="alert"></small></div></form></details>'
- $('audForm').onsubmit=e=>{
-  e.preventDefault()
-  const item={keyword:$('audKeyword').value.trim(),day:$('audDay').value,pc:[],mobile:[]}
-  let any=false
-  for(const d of ['pc','mobile'])for(const [g,[label,labels]] of demoGroups.entries()){
-   const values=labels.map((_,i)=>$(d+g+i).value)
-   if(values.every(x=>x===''))continue
-   if(values.includes('')||!validDist(values.map(Number),labels.length)){
-    $('audErr').textContent=(d==='pc'?'PC':'모바일')+' '+label+' 항목을 모두 입력하고 합계가 100%인지 확인하세요.'
-    return
-   }
-   item[d][g]=values.map(Number);any=true
-  }
-  if(!any||!item.keyword){$('audErr').textContent='키워드와 비율을 한 묶음 이상 입력하세요.';return}
-  try{localStorage.setItem('fl.v1.'+key,JSON.stringify([item]))}catch{$('audErr').textContent='브라우저에 저장할 수 없습니다.';return}
-  audience(p,pane)
+ const record=stored('naver.dist.'+p.id)[0]||{}
+ const devices=[['pc','PC'],['mobile','모바일']].filter(([d])=>demoGroups.some(([,labels],g)=>validDist(record[d]?.[g],labels.length)))
+ const title='<h2>검색 관심층 분석</h2>'
+ if(!devices.length){
+  pane.innerHTML=title+'<p class="hint">이 채널은 검색자 분포를 표시할 만큼 확인된 데이터가 없습니다.</p>'
+  return
  }
+ const summary=devices.map(([d,name])=>{
+  const top=demoGroups.map(([,labels],g)=>{
+   const values=record[d][g]
+   if(!validDist(values,labels.length))return ''
+   const peak=Math.max(...values)
+   return labels.filter((_,i)=>values[i]===peak).join(' · ')+' '+peak+'%'
+  }).filter(Boolean)
+  return [name+' · 비중이 가장 높은 검색자 그룹',top.join('  /  ')]
+ })
+ pane.innerHTML=title+'<div class="audLegend"><small>외부 검색 통계 · 직접 등록 · 채널명 검색 기준'+(record.day?' · '+esc(record.day):'')+'</small>'+devices.map(([d,name])=>'<span><i class="device'+(d==='pc'?0:1)+'"></i>'+name+'</span>').join('')+'</div>'+stats(summary)+drawAudience(record)
 }
 async function switchReport(p,i){
  const pane=$('reportPane')
