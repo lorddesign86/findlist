@@ -251,7 +251,7 @@ function attachReport(p){
  const panels=sections.map((_,i)=>$('tab-'+i))
  const jump=i=>{history.replaceState(null,'','#tab-'+i);panels[i].scrollIntoView({behavior:'smooth',block:'start'})}
  buttons.forEach((b,i)=>b.onclick=()=>jump(i))
- document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>jump(+b.dataset.jump))
+ reportRoot.addEventListener('click',e=>{const b=e.target.closest('[data-jump]');if(b)jump(+b.dataset.jump)})
  let last=-1
  function follow(){
   let i=0
@@ -339,6 +339,31 @@ async function loadReport(){
   }
   visit(p)
   paintReport(p)
+  window.refreshTier=async()=>{
+   const mode=previewTier()
+   const update=()=>{
+    reportRoot.querySelector('.keyCards').outerHTML=keyCards(p)
+    switchReport(p,3)
+    switchReport(p,4)
+    $('printSheet')?.remove()
+   }
+   p.premium=false
+   delete p.fees
+   delete p.audience
+   update()
+   if(mode==='standard'||mode==='free')return
+   try{
+    const data=await read({section:'detail',target:targetId})
+    if(mode!==previewTier())return
+    p.premium=!!data.premium||(mode==='pro'&&Array.isArray(data.previewFees))
+    if(p.premium){
+      p.fees=data.fees||data.previewFees
+      const local=stored('naver.dist.'+p.id)[0]
+      p.audience=local&&(!data.audience||(local.day||'')>=(data.audience.day||''))?local:data.audience
+    }
+    update()
+   }catch{tell('채널 정보를 불러오지 못했어요. 잠시 후 다시 눌러 주세요.')}
+  }
  }catch(e){reportRoot.innerHTML='<a href="/#channels">← 유튜브 검색</a><p class="panel">'+esc(e.message)+'</p><button id="retryReport">다시 시도</button>';$('retryReport').onclick=loadReport}
 }
 loadReport()

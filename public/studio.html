@@ -562,7 +562,14 @@ function brands(t){
 
 
 function defaultSearch(e){e.preventDefault();if(platform==='홈'){explore(names[0],keyword.value.trim());return}if(socialPages[platform]){socialQuery=keyword.value.trim();socialList(platform)}else explore(ytList?'유튜브':'홈',keyword.value.trim())};search.onsubmit=defaultSearch;const initialSocial=Object.keys(socialPages).find(s=>socialPages[s].slug===location.hash.slice(1));if(location.hash==="#ads")adLibrary();else if(location.hash==="#pricing")pricing();else if(initialSocial)explore(initialSocial);else if(!location.hash)popularHome();else if(location.hash==='#budget')budgetSearch(true);else {youtubeList();if(location.hash==="#filters")launchFilters()}
+</script><style>
+#devLevels{display:flex;align-items:center;gap:3px;padding:3px;background:#edf4f1;border-radius:9px;white-space:nowrap}#devLevels button{border:0;background:transparent;color:#295447;font:600 12px sans-serif;padding:7px 9px;border-radius:7px}#devLevels button[aria-pressed=true]{background:#125c4a;color:white}#devLevels a{font-size:12px;color:#125c4a;padding:0 6px}header:has(#devLevels){flex-wrap:wrap;height:auto}
+</style><script>
+;(()=>{
+ const bar=document.createElement('div')
+ bar.id='devLevels'
+ const paint=()=>{bar.innerHTML=[['free','무료'],['standard','스탠다드'],['pro','프로']].map(([id,name])=>'<button type="button" data-level="'+id+'" aria-pressed="'+(sessionStorage.getItem('fl.preview')===id)+'">'+name+'</button>').join('')+'<a href="/#channels">검색으로 →</a>'}
+ bar.onclick=e=>{const t=e.target.dataset.level;if(!t)return;e.stopPropagation();if(sessionStorage.getItem('fl.preview')===t)sessionStorage.removeItem('fl.preview');else sessionStorage.setItem('fl.preview',t);paint()}
+ document.querySelector('header').append(bar);paint()
+})()
 </script></html>
-
-
-

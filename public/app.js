@@ -78,13 +78,19 @@ function previewTier(){
 function previewButtons(){
  const bar=document.createElement('div')
  bar.className='tierSwitch'
- bar.setAttribute('aria-label','회원 화면 미리보기');bar.title='선택한 등급을 다시 누르면 비회원으로 돌아갑니다.'
- bar.innerHTML='<small>'+(previewTier()?'실데이터':'비회원')+'</small>'+[['free','무료'],['standard','스탠다드'],['pro','프로']].map(([id,name])=>'<button data-tier="'+id+'" aria-pressed="'+(previewTier()===id)+'">'+name+'</button>').join('')
- bar.onclick=e=>{
+ bar.setAttribute('aria-label','회원 등급 테스트')
+ bar.title='선택한 버튼을 다시 누르면 비회원 화면으로 돌아갑니다.'
+ bar.innerHTML=[['free','무료'],['standard','스탠다드'],['pro','프로']].map(([id,name])=>'<button type="button" data-tier="'+id+'" aria-pressed="'+(previewTier()===id)+'">'+name+'</button>').join('')
+ bar.onclick=async e=>{
   const tier=e.target.dataset.tier
-  if(!tier)return
+  if(!tier||bar.ariaBusy==='true')return
   try{if(previewTier()===tier)sessionStorage.removeItem('fl.preview');else sessionStorage.setItem('fl.preview',tier)}catch{return tell('브라우저 저장을 허용해 주세요.')}
-  location.reload()
+  bar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tier===previewTier()))
+  bar.ariaBusy='true'
+  try{
+   if($('report'))await window.refreshTier?.()
+   else if(['channels','ads'].includes(active?.section))await render(true)
+  }finally{bar.ariaBusy='false'}
  }
  document.querySelector('main header').insertBefore(bar,$('quickSaved'))
 }
@@ -103,7 +109,7 @@ function searchList(data,page){
  const rec=data.suggestions||[]
  return draw(rows.slice(0,3),0)+(page===1||limit?recommend(rec):'')+draw(rows.slice(3),3)+(limit&&data.count>4?searchGate():'')
 }
-async function render(){
+async function render(switching=false){
   const serial=++requestId
   if($('popup').open) $('popup').close()
   const [part,query]=location.hash.slice(1).split('?')
@@ -125,8 +131,8 @@ async function render(){
   active={section,page,order:home?'subs':params.get('order')||(library?'recent':'subs'),view:params.get('view')==='table'?'table':'cards'}
   for(const id of [...fields,'keyword']){
     const name=id==='keyword'?'q':id
-    $(id).value=home||(library&&advancedKeys.includes(name))?'':params.get(name)||''
-    active[name]=$(id).value
+    if(switching!==true)$(id).value=home||(library&&advancedKeys.includes(name))?'':params.get(name)||''
+    active[name]=switching===true?(params.get(name)||''):$(id).value
   }
   document.body.classList.toggle('library',library)
   extra(fields.slice(1).some(k=>active[k]))
@@ -136,7 +142,7 @@ async function render(){
   $('crumb').textContent='파인리스트　/　'+labels[section]
   $('keyword').placeholder=library?'광고 영상 제목 또는 채널명':'채널명, 핸들, 영상 제목 또는 키워드'
   $('chips').innerHTML=['q',...fields].filter(k=>active[k]).map(k=>'<button data-clear="'+k+'">'+escapeText(caption(k,active[k]))+' ×</button>').join('')
-  $('result').innerHTML='<div class="panel">채널 데이터를 불러오는 중입니다…</div>'
+  if(switching!==true)$('result').innerHTML='<div class="panel">채널 데이터를 불러오는 중입니다…</div>'
   try{
     const data=await read(active),{rows,count,classified}=data
     if(serial!==requestId)return
@@ -477,15 +483,6 @@ function reportRows(p,items){
  return '<div class="scroll"><table><thead><tr><th>영상</th><th>게시일</th><th>조회수</th><th>좋아요</th><th>댓글</th><th>광고 표시</th></tr></thead><tbody>'+items.map(v=>'<tr><td><button class="videoRow" data-channel="'+escapeText(p.id)+'" data-video="'+escapeText(v.id)+'"><img loading="lazy" alt="" src="'+image(v.image)+'"><span>'+escapeText(v.name)+'</span></button></td><td>'+date(v.date)+'</td><td>'+shortCount(v.views,'회')+'</td><td>'+shortCount(v.likes,'개')+'</td><td>'+shortCount(v.comments,'개')+'</td><td>'+(v.paid===true?'표시됨':v.paid===false?'표시 없음':'미확인')+'</td></tr>').join('')+'</tbody></table></div>'
 }
 
-const launch=new URLSearchParams(location.hash.split('?')[1]||'').get('mode')
-if(['free','standard','pro'].includes(launch)){
- try{
-  sessionStorage.setItem('fl.preview',launch)
-  const [section,query]=location.hash.split('?'),params=new URLSearchParams(query)
-  params.delete('mode')
-  history.replaceState(null,'',section+(params.size?'?'+params:''))
- }catch{}
-}
 drawTray()
 previewButtons()
 if(!$('report')){
