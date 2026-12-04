@@ -17,7 +17,7 @@ function matrix(head,rows){
  return '<div class="scroll"><table><thead><tr>'+head.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 }
 function performance(groups){
- return matrix(['구분','표본','평균 조회','평균 좋아요','평균 댓글'],groups.map(([label,rows])=>[label,rows.length+'편',...['views','likes','comments'].map(field=>average(rows,field))]))
+ return matrix(['구분','평균 조회','평균 좋아요','평균 댓글'],groups.map(([label,rows])=>[label,...['views','likes','comments'].map(field=>average(rows,field))]))
 }
 function durationSec(v){
  const d=String(v.duration??'')
@@ -80,16 +80,17 @@ function brands(p,pane){
  ads.forEach((v,i)=>$('brand'+i).oninput=()=>{summarize();persistList(key,[...data])})
  summarize()
 }
+function feeLabel(range){
+ if(!range)return '추정 보류'
+ const won=x=>(x/10000).toLocaleString('ko-KR',{maximumFractionDigits:1})
+ return won(range[0])+'~'+won(range[1])+'만원'
+}
 function quotes(p,pane){
- const key='quotes.'+p.id, values=stored(key)
- pane.innerHTML='<h2>광고 단가</h2><p class="hint">직접 받은 견적과 예상 조회수를 입력하면 조회당 비용을 계산합니다. 입력값은 이 브라우저에만 저장됩니다.</p>'+['브랜디드','PPL','Shorts'].map((name,i)=>'<div class="quote"><b>'+name+'</b><label>견적(원) <input type="number" min="0" id="fee'+i+'"></label><label>예상 조회수 <input type="number" min="1" id="reach'+i+'"></label><b id="cpv'+i+'"></b></div>').join('')+'<h3>광고 표시 여부별 성과</h3>'+performance([['광고 표시',paidRows(p.videos)],['표시 없음',p.videos.filter(v=>v.paid===false)]])
- for(let i=0;i<3;i++){
-  const a=$('fee'+i),b=$('reach'+i)
-  a.value=values[i]?.[0]??'';b.value=values[i]?.[1]??''
-  const calc=()=>{$('cpv'+i).textContent=a.value!==''&&+a.value>=0&&+b.value>0?'조회당 '+(+a.value/+b.value).toFixed(2)+'원':'조회당 —'}
-  a.oninput=b.oninput=()=>{values[i]=[a.value,b.value];calc();persistList(key,values)}
-  calc()
- }
+ const fees=p.fees||[],peak=Math.max(1,...fees.map(a=>a?.[1]||0))
+ pane.innerHTML='<h2>예상 광고 단가 <small>영상 1편</small></h2><div class="feeList">'+['브랜디드','PPL','숏폼 · 3분 이하'].map((title,i)=>{
+  const a=fees[i]
+  return '<div><b>'+title+'</b><div>'+(a?'<i style="left:'+100*a[0]/peak+'%;width:'+100*(a[1]-a[0])/peak+'%"></i>':'')+'</div><strong>'+feeLabel(a)+'</strong></div>'
+ }).join('')+'</div><small>기획용 추정 범위입니다. 실제 견적과 다를 수 있으며 2차 활용료는 별도입니다.</small>'
 }
 const demoGroups=[['성별',['남성','여성']],['연령대',['0–12세','13–19세','20–24세','25–29세','30–39세','40–49세','50세 이상']]]
 function validDist(a,n){
@@ -107,10 +108,11 @@ function ageBand(record){
  const values=[v[0],v[1],v[2]+v[3],v[4],v[5],v[6]]
  const labels=['0~12세','13~19세','20대','30대','40대','50세 이상']
  const [a,b]=values.map((x,i)=>i).sort((i,j)=>values[j]-values[i])
- const pair=Math.abs(a-b)===1&&values[b]>=20&&values[b]>=values[a]*.7
+ const total=Math.round((values[a]+values[b])*100)/100
  const i=Math.min(a,b),j=Math.max(a,b)
- const label=pair?['0~19세','13~29세','20~30대','30~40대','40세 이상'][i]:labels[a]
- return {label,detail:'검색 비중 '+Number((values[a]+(pair?values[b]:0)).toFixed(1))+'%'}
+ if(total<=50)return {label:'연령 분산',detail:'여러 연령대에 분포'}
+ const label=j===i+1?['0~19세','13~29세','20~39세','30~49세','40세 이상'][i]:labels[i]+' · '+labels[j]
+ return {label,detail:'검색 비중 '+total+'%'}
 }
 function keyCards(p,median){
  const band=ageBand(stored('naver.dist.'+p.id)[0]||{})
@@ -118,11 +120,11 @@ function keyCards(p,median){
  const entries=[
  ['구독자',shortCount(p.subscribers,'명'),'채널 분석',5],
  ['평균 조회수',average(rows,'views'),'영상 성과',2],
- ['조회수 중앙값',shortCount(median,'회'),'분석 영상 '+byViews(rows).length+'편',2],
+ ['조회수 중앙값',shortCount(median,'회'),'영상 성과',2],
  ['주요 관심 연령',band.label,band.detail,3],
- ['광고 표시 영상',paid+'편','분석 영상 '+rows.length+'편 중',1],
+ ['광고 표시 영상',paid+'편','협업 내역',1],
  ['누적 조회수',shortCount(p.views,'회'),'공개 영상 '+shortCount(p.total,'편'),5]]
- return '<div class="stats keyCards">'+entries.map(([name,val,detail,target])=>'<button data-jump="'+target+'"><small>'+name+'<i aria-hidden="true">↘</i></small><b>'+esc(val)+'</b><span>'+esc(detail)+'</span></button>').join('')+'</div>'
+ return '<div class="stats keyCards">'+entries.map(([name,val,detail,target])=>'<button data-jump="'+target+'"><small>'+name+'<i aria-hidden="true">↘</i></small><b>'+esc(val)+'</b></button>').join('')+'</div>'
 }
 function audience(p,pane){
  const record=stored('naver.dist.'+p.id)[0]||{}
@@ -135,10 +137,10 @@ function audience(p,pane){
   const values=groups[g]
   if(!values)return '<section><h3>'+name+' 비율</h3><p>자료 없음</p></section>'
   const peak=Math.max(...values)
-  summary.push(['가장 높은 비중 · '+name,labels.filter((_,i)=>values[i]===peak).join(' · ')+' '+peak+'%'])
+  if(g===0)summary.push(['가장 높은 비중 · '+name,labels.filter((_,i)=>values[i]===peak).join(' · ')+' '+peak+'%'])
   return '<section><h3>'+name+' 비율</h3>'+labels.map((l,i)=>'<div class="audLine"><b>'+l+'</b><div class="audBar"><span><i class="device1" style="width:'+values[i]+'%"></i></span><strong>'+values[i]+'%</strong></div></div>').join('')+'</section>'
  }).join('')
- pane.innerHTML=title+'<div class="audLegend"><small>채널명 검색 기준'+(record.day?' · '+esc(record.day):'')+' · 실제 시청자와 다를 수 있습니다. PC와 모바일은 단순 평균하며 한쪽만 있으면 해당 값을 사용합니다.</small><small>20대는 두 구간을 합산합니다. 상위 두 연령대가 인접하고 2위 비중이 20% 이상이면서 1위의 70% 이상이면 함께 표시합니다.</small></div>'+stats(summary)+'<div class="audGrid">'+charts+'</div>'
+ pane.innerHTML=title+'<div class="audLegend"><small>채널명 검색 기준'+(record.day?' · '+esc(record.day):'')+' · 실제 시청자와 다를 수 있습니다.</small></div>'+stats(summary)+'<div class="audGrid">'+charts+'</div>'
 }
 async function switchReport(p,i){
  const pane=$('tab-'+i)
@@ -167,56 +169,22 @@ async function switchReport(p,i){
   }catch(e){if(+pane.dataset.section===6)pane.textContent=e.message}
  }
 }
-function scoreData(p,mode=0){
- const valid=x=>x!=null&&x!==''&&Number.isFinite(+x)&&+x>=0
- const rows=period(p,90).filter(v=>{
-  const d=durationSec(v)
-  return valid(v.views)&&(!mode||(d!=null&&(mode===1?d<=180:d>180)))
- })
- const quant=(a,q=.5)=>{
-  if(!a.length)return null
-  const s=a.slice().sort((a,b)=>a-b),i=(s.length-1)*q,k=Math.floor(i)
-  return s[k]+(s[Math.ceil(i)]-s[k])*(i-k)
- }
- const views=a=>a.map(v=>+v.views)
- const vals=views(rows),med=quant(vals),lo=quant(vals,.25),hi=quant(vals,.75)
- const ads=paidRows(rows),plain=rows.filter(v=>v.paid===false)
- const pct=x=>Number((100*x).toFixed(2)).toLocaleString('ko-KR')+'%'
- const pts=x=>Math.min(100,Math.round(x*100))
- const enough=rows.length>=5
- const reach=enough&&valid(p.subscribers)&&p.subscribers>0?med/p.subscribers:null
- const steady=enough&&hi>0?lo/hi:null
- const missing=enough?'비교 기준 부족':'조회수 공개 5편 필요'
- const rates=k=>rows.filter(v=>v.views>0&&valid(v[k])).map(v=>+v[k]/v.views)
- const likes=rates('likes'),comments=rates('comments')
- const like=likes.length>=5?quant(likes):null,comment=comments.length>=5?quant(comments):null
- const score=reach!=null&&steady!=null&&like!=null&&comment!=null?Math.round(.35*pts(reach)+.25*pts(like/.05)+.15*pts(comment/.005)+.25*pts(steady)):null
- const items=[
- ['파인리스트 추천점수',score,score==null?'평가 자료 부족':'협업 후보 평가 · 100점 만점','구독자 대비 조회 35% + 좋아요 25% + 댓글 15% + 조회 일관성 25%. 유튜브의 실제 추천 확률과는 구분됩니다.'],
- ['조회수 대비 좋아요',like==null?null:pts(like/.05),like==null?'공개 영상 5편 필요':pct(like),'영상별 좋아요율 중앙값 ÷ 5%','조회 대비 좋아요가 활발해요','좋아요율이 내부 기준보다 낮아요'],
- ['조회수 대비 댓글',comment==null?null:pts(comment/.005),comment==null?'공개 영상 5편 필요':pct(comment),'영상별 댓글률 중앙값 ÷ 0.5%','조회 대비 댓글이 활발해요','댓글률이 내부 기준보다 낮아요'],
- ['구독자 대비 최근 조회',reach==null?null:pts(reach),reach==null?missing:pct(reach),'조회수 중앙값 ÷ 현재 구독자 수','구독자 규모 대비 조회가 활발해요','구독자 수보다 실제 조회 규모를 확인하세요'],
- ['조회 일관성',steady==null?null:pts(steady),steady==null?missing:'중간 50%　'+shortCount(lo)+'~'+shortCount(hi,'회'),'조회수 하위 25% 지점 ÷ 상위 25% 지점','영상별 조회 편차가 작아요','조회 편차가 커서 하위 25% 조회수도 확인하세요']
- ]
- return {items,n:rows.length,ads:ads.length,plain:plain.length,likes:likes.length,comments:comments.length,med}
-}
+const metricNames=['파인리스트 추천점수','조회수 대비 좋아요','조회수 대비 댓글','구독자 대비 최근 조회','조회 일관성']
 function scorePanel(p,mode=0){
- const {items,n,ads,plain,likes,comments,med}=scoreData(p,mode)
- const gauges=items.slice(0,4).map(([name,x,caption],i)=>{
-  const color=['#08785f','#4864c7','#8b54bd','#b76426'][i]
-  return '<article style="--ink:'+color+'"><b>'+name+'</b><div class="flDial"><svg viewBox="0 0 160 90" aria-hidden="true"><path d="M12 80 A68 68 0 0 1 148 80" stroke="#e6efec"/>'+(x>0?'<path d="M12 80 A68 68 0 0 1 148 80" pathLength="100" stroke="currentColor" stroke-dasharray="'+x+' 101"/>':'')+'</svg><strong>'+(x==null?'—':i===0?x+'<small>점</small>':caption)+'</strong></div>'+(x==null?'':'<em style="color:'+color+'">'+(x>=75?'높음':x>=50?'보통':'낮음')+'</em>')+'<span>'+(i&&x!=null?['',likes+'편 기준',comments+'편 기준','중앙값 '+shortCount(med,'회')][i]:caption)+'</span></article>'
+ const values=p.ratings?.[mode]||[]
+ const labels=['매우 낮음','낮음','보통','높음','매우 높음']
+ const colors=['#c95c43','#cf8024','#64768c','#167c71','#0962cb']
+ const gauges=metricNames.slice(0,4).map((name,i)=>{
+  const d=values[i],color=d?colors[d.level]:'#87938f'
+  const arcs=colors.map((c,k)=>'<path d="M12 90 A78 78 0 0 1 168 90" pathLength="100" fill="none" stroke="'+(d?c:'#dbe3e5')+'" stroke-width="'+(d?.level===k?10:5)+'" stroke-dasharray="18.8 101" stroke-dashoffset="-'+(.6+k*20)+'"/>').join('')
+  return '<article><h3>'+name+'</h3><svg viewBox="0 0 180 101" aria-hidden="true">'+arcs+(d?'<g transform="rotate('+(-90+1.8*d.position)+' 90 90)"><path fill="#30465a" d="M87 90L90 25L93 90Z"/><circle cx="90" cy="90" r="5" fill="#30465a"/></g>':'')+'</svg><strong>'+(d?esc(d.value):'—')+'</strong><span style="--tone:'+color+'">'+(d?labels[d.level]:'자료 부족')+'</span></article>'
  }).join('')
- const rated=items.slice(1).filter(a=>a[1]!=null).sort((a,b)=>b[1]-a[1])
- const best=rated[0],weak=rated.at(-1)
- const describe=item=>item[0]+' '+item[2]
- const good=best?describe(best)+(best[1]>=75?' · '+best[4]:''):''
- const check=weak&&weak[1]<50?describe(weak)+' · '+weak[5]:ads<3||plain<3?'광고 표시 '+ads+'편, 표시 없음 '+plain+'편 · 각 3편부터 비교할 수 있어요.':'광고 표시 '+ads+'편과 표시 없는 '+plain+'편의 조회 차이를 확인하세요.'
- return '<div class="flSample">최근 90일 · 조회수 공개 '+n+'편　 /　광고 표시 '+ads+'편 · 표시 없음 '+plain+'편 · 조회 일관성 '+(items[4][1]==null?'—':items[4][1]+'점')+'</div><div class="flGauges">'+gauges+'</div>'+
- (rated.length?'<div class="flTips"><div><b>'+(best[1]>=75?'강점':'상대적 강점')+'</b>'+good+'</div><div><b>검토 포인트</b>'+check+'</div></div>':'<p>선택한 조건에서 점수를 계산할 자료가 부족합니다.</p>')+
- '<details><summary>점수 산정 기준 보기</summary>'+items.map(a=>'<p><b>'+a[0]+'</b>　'+a[3]+'</p>').join('')+'<p>최근 90일에 게시된 수집 영상의 누적 수치를 사용합니다. 각 비율에 100을 곱해 반올림하며 최대 100점입니다. 좋아요율 5%와 댓글률 0.5%는 파인리스트의 초기 설정값입니다. 최고점을 상대적 강점으로 표시합니다. 75점부터 높음, 50점 미만은 낮음으로 분류합니다. 업계 순위나 매출 예측을 의미하지 않으며 게시 후 경과일에 따라 달라질 수 있습니다.</p></details>'
+ const rows=values.slice(1).map((d,i)=>d?{...d,i:i+1}:null).filter(Boolean).sort((a,b)=>b.position-a.position)
+ const line=(title,d)=>'<div><b>'+title+'</b><span>'+(d?metricNames[d.i]:'자료 부족')+'</span><strong>'+(d?esc(d.value):'—')+'</strong></div>'
+ return '<div class="meterGrid">'+gauges+'</div><div class="meterTable">'+line('상대적 강점',rows.find(x=>x.i!==4))+line('안정성',values[4]&&{...values[4],i:4})+'</div>'
 }
 function scoreSummary(p){
- return scoreData(p).items.slice(0,4).map(([label,x,c],i)=>label+' '+(x==null?'—':i?c:x+'점')).join('　 ·　')
+ return metricNames.slice(0,4).map((name,i)=>name+' '+esc(p.ratings?.[0]?.[i]?.value||'—')).join('　 ·　')
 }
 function benchmark(p,print=false){
  const rows=byViews(p.videos),ads=paidRows(rows),other=rows.filter(v=>v.paid===false)
@@ -224,19 +192,19 @@ function benchmark(p,print=false){
  const a=mid(ads),b=mid(other),m=mid(rows)
  const compare=ads.length>=3&&other.length>=3&&b>0
  const delta=compare?Math.round((a/b-1)*100):null
- const note=compare?'광고 표시 영상의 조회수 중앙값이 표시 없는 영상'+(delta===0?'과 비슷해요.':'보다 '+Math.abs(delta).toLocaleString('ko-KR')+'% '+(delta>0?'높아요.':'낮아요.')):'두 그룹에 조회수가 공개된 영상이 각각 3편 이상이고 비교 기준이 0보다 클 때 차이를 표시합니다.'
+ const note=compare?'광고 표시 영상의 조회수 중앙값이 표시 없는 영상'+(delta===0?'과 비슷해요.':'보다 '+Math.abs(delta).toLocaleString('ko-KR')+'% '+(delta>0?'높아요.':'낮아요.')):'비교할 자료가 부족합니다.'
  if(print)return '<div class="briefNote">'+scoreSummary(p)+'<br>'+(compare?note:'광고 성과 비교 자료 부족')+'</div>'
  const total=rows.reduce((s,v)=>s+Number(v.views),0)
  const top=rows.slice(0,3).reduce((s,v)=>s+Number(v.views),0)
  const pct=total&&rows.length>3?Math.round(top/total*1000)/10:null
- const bar=(label,n,val)=>'<div class="benchLine"><span>'+label+' · '+n+'편</span><div><i style="width:'+(100*val/Math.max(a,b,1))+'%"></i></div><b>'+shortCount(val,'회')+'</b></div>'
- return '<section class="bench"><div><small>01　 /　 광고 성과 비교</small><h2>'+(compare?note:'광고 표시 여부별 조회수 중앙값')+'</h2>'+bar('광고 표시',ads.length,a)+bar('표시 없음',other.length,b)+'<small>'+(compare?'조회수 순으로 정렬한 가운데 값입니다. 게시 시점과 영상 길이에 따라 차이가 날 수 있어요.':note)+'</small></div><div><small>02　 /　 조회수 집중도</small><h2>상위 3편의 조회 비중　'+(pct==null?'—':pct+'%')+'</h2><div class="segments">'+(pct==null?'':rows.map((v,i)=>'<i title="'+esc(v.name)+' · '+num(v.views)+'회" style="flex:'+Number(v.views)+';background:'+(i<3?['#68ebc4','#55d1b4','#41b9a2'][i]:'#426862')+'"></i>').join(''))+'</div><small>'+(pct==null?'조회수가 공개된 영상 4편부터 비교합니다.':'수집 영상 중 조회수 공개 '+rows.length+'편 기준 · 중앙값 '+shortCount(m,'회'))+'</small></div></section>'
+ const bar=(label,n,val)=>'<div class="benchLine"><span>'+label+'</span><div><i style="width:'+(100*val/Math.max(a,b,1))+'%"></i></div><b>'+shortCount(val,'회')+'</b></div>'
+ return '<section class="bench"><div><small>01　 /　 광고 성과 비교</small><h2>'+(compare?note:'광고 표시 여부별 조회수 중앙값')+'</h2>'+bar('광고 표시',ads.length,a)+bar('표시 없음',other.length,b)+'<small>'+(compare?'조회수 순으로 정렬한 가운데 값입니다. 게시 시점과 영상 길이에 따라 차이가 날 수 있어요.':note)+'</small></div><div><small>02　 /　 조회수 집중도</small><h2>상위 3편의 조회 비중　'+(pct==null?'—':pct+'%')+'</h2><div class="segments">'+(pct==null?'':rows.map((v,i)=>'<i title="'+esc(v.name)+' · '+num(v.views)+'회" style="flex:'+Number(v.views)+';background:'+(i<3?['#68ebc4','#55d1b4','#41b9a2'][i]:'#426862')+'"></i>').join(''))+'</div><small>'+(pct==null?'비교 자료 부족':'조회수 중앙값 '+shortCount(m,'회'))+'</small></div></section>'
 }
 function overview(p){
  const rows=p.videos,n=rows.length,yes=paidRows(rows).length,no=rows.filter(v=>v.paid===false).length
  const pct=x=>n?Math.round(x*1000/n)/10:0
  return '<div class="dashCharts"><section class="panel"><div class="dashTitle"><h2>영상별 성과</h2><select id="metricSelect" aria-label="그래프 지표"><option value="views">조회수</option><option value="likes">좋아요</option><option value="comments">댓글</option></select></div><div id="metricPlot"></div></section>'+
- '<section class="panel"><div class="dashTitle"><h2>광고 표시 비중</h2><small>수집 '+n+'편 기준</small></div><div class="ringWrap"><div class="adRing" style="background:conic-gradient(#13785f '+pct(yes)+'%,#a7dbcb 0 '+pct(yes+no)+'%,#e6e9ed 0)"><div><strong>'+(n?pct(yes)+'%':'—')+'</strong><small>광고 표시</small></div></div><div class="ringKeys">'+[['광고 표시',yes,'#13785f'],['표시 없음',no,'#a7dbcb'],['미확인',n-yes-no,'#e6e9ed']].map(([label,count,color])=>'<div><i style="background:'+color+'"></i>'+label+'<b>'+count+'편</b></div>').join('')+'</div></div><button id="seeAds">광고 표시 영상 보기 →</button></section></div>'
+ '<section class="panel"><div class="dashTitle"><h2>광고 표시 비중</h2></div><div class="ringWrap"><div class="adRing" style="background:conic-gradient(#13785f '+pct(yes)+'%,#a7dbcb 0 '+pct(yes+no)+'%,#e6e9ed 0)"><div><strong>'+(n?pct(yes)+'%':'—')+'</strong><small>광고 표시</small></div></div><div class="ringKeys">'+[['광고 표시',yes,'#13785f'],['표시 없음',no,'#a7dbcb'],['미확인',n-yes-no,'#e6e9ed']].map(([label,count,color])=>'<div><i style="background:'+color+'"></i>'+label+'<b>'+count+'편</b></div>').join('')+'</div></div><button id="seeAds">광고 표시 영상 보기 →</button></section></div>'
 }
 function plotVideos(p,key){
  const plot=$('metricPlot'),items=p.videos.slice(0,20).reverse()
@@ -293,13 +261,13 @@ function summaryHTML(p){
  const share=all.length?Math.round(ads.length*1000/all.length)/10+'%':'—'
  return '<div class="paperTitle"><b>◩ findlist</b><span>YOUTUBE　 /　 채널 협업 리포트</span></div>'+
  '<div class="paperProfile"><div><h1>'+esc(p.name)+'</h1><small>'+esc(p.handle||'')+'　·　'+categories(p)+'　·　최근 게시 '+date(all[0]?.date)+'</small></div><b>'+(p.email?'공개 문의 메일 있음':'공개 문의 메일 미등록')+'</b></div>'+
- stats([['구독자',shortCount(p.subscribers,'명')],['영상 평균 조회수',average(all,'views')],['90일 내 수집 영상',period(p,90).length+'편'],['광고 표시 비중',share]])+
- benchmark(p,true)+'<h2>광고 표시 여부별 성과</h2>'+performance([['수집 영상 전체',all],['광고 표시',ads],['표시 없음',plain]])+
+ stats([['구독자',shortCount(p.subscribers,'명')],['영상 평균 조회수',average(all,'views')],['누적 조회수',shortCount(p.views,'회')],['광고 표시 비중',share]])+
+ benchmark(p,true)+'<h2>광고 표시 여부별 성과</h2>'+performance([['전체',all],['광고 표시',ads],['표시 없음',plain]])+
  '<h2>영상별 조회수　<small>최근 '+recent.length+'편 · 게시일순　/　진한 색은 광고 표시 영상</small></h2><div class="paperChart">'+recent.map(v=>'<div style="height:'+(v.views?Math.max(2,v.views/peak*100):0)+'%;background:'+(v.paid===true?'#11634f':'#a0cfc1')+'"></div>').join('')+'</div><div class="plotLegend"><small>'+date(recent[0]?.date)+'</small><small>최고 '+shortCount(byViews(recent)[0]?.views,'회')+'</small><small>'+date(recent.at(-1)?.date)+'</small></div>'+
  '<h2>검색 관심층 · '+ageBand(record).label+'　<small>채널명 검색 기준 '+esc(record.day||'')+' · 실제 시청자와 다를 수 있습니다.</small></h2><div class="paperDemo">'+demo+'</div>'+
  '<h2>대표 영상　<small>광고 표시 영상 중 조회수 1위 우선 · 나머지는 조회수순</small></h2>'+
  (picks.map(v=>'<div class="paperVideo"><small>'+(v.paid===true?'광고 표시':v.paid===false?'표시 없음':'미확인')+'</small><span>'+esc(v.name)+'</span><b>'+shortCount(v.views,'회')+'</b></div>').join('')||'<p>조회수 자료 없음</p>')+
- '<footer>최근 수집 '+all.length+'편 기준 · 광고 표시 '+ads.length+'편 · 표시 없음 '+plain.length+'편 · 미확인 '+(all.length-ads.length-plain.length)+'편<br>평균은 각 지표가 공개된 영상만 집계했습니다. 검색 관심층은 기기별 단순 평균이며 한쪽만 있으면 해당 값을 사용합니다.</footer>'
+ '<footer>예상 단가　'+['브랜디드','PPL','숏폼'].map((x,i)=>x+' '+feeLabel(p.fees?.[i])).join('　·　')+'</footer>'
 }
 function buildSheet(p){
  let sheet=$('printSheet')
@@ -317,10 +285,9 @@ function paintReport(p){
  keyCards(p,medianViews)+
  '<section class="panel flScores"><div class="dashTitle"><h2>협업 추천 분석</h2><select id="flMode" aria-label="추천 분석 영상 길이"><option>전체 영상</option><option>3분 이하</option><option>3분 초과</option></select></div><div id="flBody">'+scorePanel(p)+'</div></section>'+
  benchmark(p)+overview(p)+
- '<div class="reportGrid"><section class="panel"><h2>최근 90일 업로드 성과</h2><p class="hint">분석 영상 '+last.length+'편</p>'+performance([['전체',last],['광고 표시',paidRows(last)],['표시 없음',last.filter(v=>v.paid===false)]])+'</section>'+
- '<section class="panel"><h2>채널 진단</h2><p class="hint">최근 수집 영상 '+rows.length+'편 기준</p>'+matrix(['항목','확인값'],[['최근 30일 게시',period(p,30).length+'편'],['평균 좋아요',average(rows,'likes')],['평균 댓글',average(rows,'comments')],['공개 문의 메일',p.email?'등록됨':'미등록']])+'</section></div>'+
- '<div class="reportGrid"><section class="insight"><b>주목할 영상</b>'+(best?'<button data-channel="'+esc(p.id)+'" data-video="'+esc(best.id)+'">'+esc(best.name)+' · 조회 '+shortCount(best.views,'회')+' ↗</button>':'조회수 정보 없음')+'</section><section class="insight"><b>검토할 점</b>'+(Number(p.total)>rows.length?'공개 영상 '+shortCount(p.total)+'편 중 최근 '+rows.length+'편을 분석했습니다. ':'')+'광고 표시는 확인된 영상만 집계하며, 실제 협업 건수와 다를 수 있습니다.</section></div>'+
- '<div class="reportTabs">'+sections.map((name,i)=>'<button data-section="'+i+'">'+name+(i===1?' · '+paid.length:'')+'</button>').join('')+'</div>'+sections.map((name,i)=>'<section class="panel reportPane" aria-label="'+name+'" id="tab-'+i+'"></section>').join('')+'<small>평균은 해당 지표가 공개된 수집 영상 기준입니다. 값이 없으면 — 로 표시합니다.</small>'
+ '<div class="reportGrid"><section class="panel"><h2>최근 90일 업로드 성과</h2>'+performance([['전체',last],['광고 표시',paidRows(last)],['표시 없음',last.filter(v=>v.paid===false)]])+'</section>'+
+ '<section class="panel"><h2>채널 진단</h2>'+matrix(['항목','확인값'],[['최근 30일 게시',period(p,30).length+'편'],['평균 좋아요',average(rows,'likes')],['평균 댓글',average(rows,'comments')],['공개 문의 메일',p.email?'등록됨':'미등록']])+'</section></div>'+
+ '<div class="reportTabs">'+sections.map((name,i)=>'<button data-section="'+i+'">'+name+(i===1?' · '+paid.length:'')+'</button>').join('')+'</div>'+sections.map((name,i)=>'<section class="panel reportPane" aria-label="'+name+'" id="tab-'+i+'"></section>').join('')+''
  try{
   const prev=JSON.parse(sessionStorage.getItem('fl.return'))
   if(prev&&new URL(prev.url).origin===location.origin&&new URL(prev.url).pathname!=='/channel.html'){

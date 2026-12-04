@@ -261,3 +261,24 @@ dialog{width:min(1050px,95vw);padding:26px;box-shadow:0 16px 65px #102f3040}
 @media screen and (max-width:999px){#report .reportHead .yactions{display:grid;grid-template-columns:repeat(2,auto)}}
 @media screen and (max-width:680px){#report .reportHead{padding:12px}#report .reportHead .yactions{display:flex;justify-content:flex-end}#report .reportHead .yactions button{padding:0 6px}#report .flDial strong{font-size:16px}#report .panel{padding:11px}}
 @media screen and (max-width:430px){#report .reportHead .yactions{display:grid;grid-template-columns:repeat(2,1fr)}}
+
+@media screen{
+#report .keyCards button{align-content:center;row-gap:6px;min-height:70px}
+#report .flScores{padding:17px 18px}
+.meterGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:15px 0 18px}
+.meterGrid article{text-align:center;padding:10px 4px;border-right:1px solid #e5ecea;display:flex;align-items:center;flex-direction:column;gap:10px}
+.meterGrid article:last-child{border:0}
+#report .meterGrid h3{font-size:13px;color:#344c52;line-height:1.6;margin:0}
+.meterGrid svg{width:78%;max-width:160px;display:block;margin:4px auto 0}
+.meterGrid strong{font-size:21px;line-height:1.25;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.meterGrid article>span{color:var(--tone);background:color-mix(in srgb,var(--tone) 10%,white);border-radius:24px;padding:5px 16px;font-weight:700;font-size:12px;line-height:1.45}
+.meterGrid article:first-child>span{background:var(--tone);color:white}
+.meterTable{display:grid;grid-template-columns:1fr 1fr;background:#f3f7f6;border-radius:10px;padding:11px 0;font-size:12px}
+.meterTable>div{display:flex;align-items:center;gap:12px;padding:4px 16px}
+.meterTable>div+div{border-left:1px solid #dce6e2}
+.meterTable b{color:#166951}.meterTable strong{margin-left:auto}
+}
+@media screen and (max-width:850px){.meterGrid{grid-template-columns:1fr 1fr;row-gap:16px}.meterGrid article:nth-child(even){border:0}.meterTable{grid-template-columns:1fr}.meterTable>div+div{border:0}.meterGrid svg{max-width:135px}}
+
+.feeList{margin:12px 0}.feeList>div{display:grid;align-items:center;grid-template-columns:120px 1fr minmax(145px,auto);gap:16px;padding:15px 0;border-bottom:1px solid #e6eee9}.feeList strong{text-align:right;color:#11594c}.feeList>div>div{height:9px;background:#edf2ef;position:relative;border-radius:6px}.feeList i{position:absolute;height:100%;background:#16836c;border-radius:6px}.feeList>div:nth-child(2) i{background:#557cc8}.feeList>div:last-child i{background:#9482c9}
+@media(max-width:650px){.feeList>div{grid-template-columns:1fr auto;gap:10px}.feeList>div>div{grid-row:2;grid-column:1/-1}}

@@ -32,7 +32,7 @@ function thumbs(p){
 }
 function cards(rows){
   return rows.map(p=>'<section class="panel"><div class="person yprofile">'+pickButton(p)+profile(p,true)+'<div class="yactions">'+(p.contact?'<small>공개 메일 있음</small>':'')+saveButton(p)+collect(p)+'<button class="primary" data-channel="'+escapeText(p.id)+'">채널 상세</button></div></div>'+
-    stats([['구독자',shortCount(p.subscribers,'명')],['누적 조회수',shortCount(p.views,'회')],...(p.average!==undefined?[['평균 조회수',shortCount(p.average,'회')]]:[['공개 영상',shortCount(p.total,'편')]]),['최근 게시일',date(p.latest)],...(p.sample!=null?[['광고 표시 / 수집 영상',num(p.paidCount)+' / '+num(p.sample)]]:[])])+thumbs(p)+'</section>').join('')
+    stats([['구독자',shortCount(p.subscribers,'명')],['누적 조회수',shortCount(p.views,'회')],...(p.average!==undefined?[['평균 조회수',shortCount(p.average,'회')]]:[['공개 영상',shortCount(p.total,'편')]]),['최근 게시일',date(p.latest)],...(p.sample!=null?[['광고 표시 영상',num(p.paidCount)+'편']]:[])])+thumbs(p)+'</section>').join('')
 }
 function table(rows, offset){
   return '<div class="scroll panel"><table><thead><tr><th>'+(active.section==='home'?'#':'비교')+'</th><th>크리에이터</th><th>구독자</th><th>누적 조회수</th><th>공개 영상</th><th>최근 게시일</th></tr></thead><tbody>'+
@@ -136,7 +136,7 @@ function displayDetail(p,video){
   const email=p.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email) ? '<a class="link" href="mailto:'+encodeURIComponent(p.email)+'">광고 문의</a>':''
   const summary=v?'<img class="cover" alt="" src="'+image(v.image)+'"><h2>'+escapeText(v.name)+'</h2>'+
     stats([['게시일',date(v.date)],['조회수',shortCount(v.views,'회')],['좋아요',shortCount(v.likes,'개')],['댓글',shortCount(v.comments,'개')],['유료 광고 표시',v.paid===true?'표시됨':v.paid===false?'표시 없음':'미확인']])+'<button data-channel="'+escapeText(p.id)+'">채널 상세 보기</button>':
-    stats([['구독자',shortCount(p.subscribers,'명')],['누적 조회수',shortCount(p.views,'회')],['공개 영상',shortCount(p.total,'편')],['개설일',date(p.created)]])+'<small>최근 수집 '+date(p.updated)+'</small>'
+    stats([['구독자',shortCount(p.subscribers,'명')],['누적 조회수',shortCount(p.views,'회')],['공개 영상',shortCount(p.total,'편')],['개설일',date(p.created)]])
   $('content').innerHTML='<div class="reportHead"><div><small>YOUTUBE　 /　'+(v?'영상 분석':'채널 리포트')+'</small>'+profile(p)+'</div><div class="yactions">'+saveButton(p)+collect(p)+email+'</div></div>'+summary+analysisPanel(p)
   let listing=false
   $('reportView').onclick=()=>{listing=!listing;$('reportView').textContent=listing?'이미지 보기':'표 보기';refresh()}
@@ -287,8 +287,8 @@ document.addEventListener('click',async e=>{
     try{
       const rows=await Promise.all([...picks.keys()].map(target=>read({section:'detail',target})))
       if(serial!==detailId)return
-      const fields=[['구독자',p=>shortCount(p.subscribers,'명')],['누적 조회수',p=>shortCount(p.views,'회')],['공개 영상',p=>shortCount(p.total,'편')],['최근 게시일',p=>date(p.videos[0]?.date)],['광고 표시 / 수집 영상',p=>p.videos.filter(x=>x.paid===true).length+' / '+p.videos.length]]
-      showBox('<h2>채널 비교</h2><p class="hint">채널별 최근 수집 영상 최대 50편 기준</p><div class="scroll"><table><thead><tr><th>항목</th>'+rows.map(p=>'<th>'+profile(p,true)+'</th>').join('')+'</tr></thead><tbody>'+fields.map(([label,fn])=>'<tr><td>'+label+'</td>'+rows.map(p=>'<td>'+fn(p)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>')
+      const fields=[['구독자',p=>shortCount(p.subscribers,'명')],['누적 조회수',p=>shortCount(p.views,'회')],['공개 영상',p=>shortCount(p.total,'편')],['최근 게시일',p=>date(p.videos[0]?.date)],['광고 표시 영상',p=>p.videos.filter(x=>x.paid===true).length+'편']]
+      showBox('<h2>채널 비교</h2><div class="scroll"><table><thead><tr><th>항목</th>'+rows.map(p=>'<th>'+profile(p,true)+'</th>').join('')+'</tr></thead><tbody>'+fields.map(([label,fn])=>'<tr><td>'+label+'</td>'+rows.map(p=>'<td>'+fn(p)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>')
     }catch(err){if(serial===detailId)$('content').textContent=err.message}
   }
 })
