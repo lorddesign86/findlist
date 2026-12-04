@@ -129,7 +129,7 @@ function keyCards(p){
  }).join('')+'</div>'
 }
 function lockedPane(i){
- return '<div class="premiumLine"><div><h2>'+(i===3?'주요 관심층':'예상 광고 단가')+'</h2><small>'+(i===3?'성별 · 연령대별 검색 관심도':'브랜디드 · PPL · 숏폼')+'</small></div><button class="premiumPill" data-upgrade>'+lockIcon+'프리미엄으로 확인</button></div>'
+ return '<div class="premiumLine"><div><h2>'+(i===3?'주요 관심층':'예상 광고 단가')+'</h2><small>'+(i===3?'성별 · 연령대별 검색 관심도':'브랜디드 · PPL · 숏폼')+'</small></div><button class="premiumPill" data-upgrade>'+lockIcon+'프로으로 확인</button></div>'
 }
 async function memberRequest(data){
  const r=await fetch('/api/member',{method:'POST',headers:{'Content-Type':'application/json','X-Findlist':'member'},body:JSON.stringify(data)})
@@ -137,7 +137,7 @@ async function memberRequest(data){
  location.reload()
 }
 function upgrade(p){
- showBox('<div class="premiumBox"><small>FINDLIST　 PREMIUM</small><h2>타깃과 광고 예산을 함께 확인하세요</h2><p>주요 관심 연령 · 성별 분포 · 유형별 예상 광고 단가</p><a class="link" href="/studio.html#pricing">요금제 미리보기 →</a>'+(p.signedIn?'<p>현재 활성화된 프리미엄 이용권이 없습니다.</p>':'<form id="memberLogin"><b>기존 회원 로그인</b><input type="email" autocomplete="email" name="email" placeholder="이메일" required><input type="password" autocomplete="current-password" name="password" placeholder="비밀번호" required><button class="primary">로그인</button><small role="status"></small></form>')+'</div>')
+ showBox('<div class="premiumBox"><small>FINDLIST　 PRO</small><h2>타깃과 광고 예산을 함께 확인하세요</h2><p>주요 관심 연령 · 성별 분포 · 유형별 예상 광고 단가</p><a class="link" href="/studio.html#pricing">요금제 미리보기 →</a>'+(p.signedIn?'<p>현재 활성화된 프로 이용권이 없습니다.</p>':'<form id="memberLogin"><b>기존 회원 로그인</b><input type="email" autocomplete="email" name="email" placeholder="이메일" required><input type="password" autocomplete="current-password" name="password" placeholder="비밀번호" required><button class="primary">로그인</button><small role="status"></small></form>')+'</div>')
  const form=$('memberLogin')
  if(form)form.onsubmit=async e=>{
   e.preventDefault()
@@ -180,7 +180,7 @@ async function switchReport(p,i){
   if(!category||category==='분류 보류'){pane.innerHTML='채널 분야가 확정되면 같은 분야의 후보를 표시합니다.';return}
   pane.innerHTML='같은 분야의 채널을 찾는 중입니다…'
   try{
-   const r=await read({section:'channels',category,order:'subs',page:1})
+   const r=await read({section:'channels',category,order:'subs',page:1});if(r.guest){pane.textContent='회원 전용 검색입니다.';return}
    if(+pane.dataset.section!==6)return
    const rows=r.rows.filter(x=>x.id!==p.id).slice(0,6)
    rows.forEach(x=>x.classified=r.classified)
@@ -276,6 +276,7 @@ function attachReport(p){
  window.addEventListener('beforeprint',()=>buildSheet(p))
 }
 function summaryHTML(p){
+ if(p.demo)p={...p,premium:false,fees:null,audience:null}
  const all=p.videos,ads=paidRows(all),plain=all.filter(v=>v.paid===false)
  const recent=all.slice(0,20).reverse(), peak=Math.max(1,...recent.map(v=>v.views||0))
  const record=p.premium&&p.audience||{}
@@ -327,8 +328,20 @@ async function loadReport(){
  try{
   if(!/^UC[\w-]{22}$/.test(targetId))throw Error('채널 주소를 확인해 주세요.')
   const p=await read({section:'detail',target:targetId})
+  const tier=previewTier()
+  if(tier==='standard'||tier==='free'){p.premium=false;delete p.audience;delete p.fees}
+  if(tier==='pro'&&!p.premium){
+   p.premium=true
+   p.demo=true
+   p.fees=[[1000000,2500000],[500000,1250000],[300000,750000]]
+   p.audience={mobile:[[42,58],[1,7,13,17,35,19,8]]}
+  }
   visit(p)
   paintReport(p)
+  if(p.demo){
+   for(const id of ['tab-3','tab-4'])$(id).insertAdjacentHTML('afterbegin','<p class="demoMark">미리보기 예시 · 실제 채널 데이터와 무관합니다.</p>')
+   reportRoot.querySelector('.keyCards').insertAdjacentHTML('beforebegin','<p class="demoMark">프로 미리보기 · 관심 연령과 광고 단가는 예시입니다.</p>')
+  }
  }catch(e){reportRoot.innerHTML='<a href="/#channels">← 유튜브 검색</a><p class="panel">'+esc(e.message)+'</p><button id="retryReport">다시 시도</button>';$('retryReport').onclick=loadReport}
 }
 loadReport()

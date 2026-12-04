@@ -44,7 +44,7 @@ function ads(rows){
 let active, requestId=0, currentDetail, detailId=0
 async function read(params){
   if(location.protocol==='file:') throw new Error('실시간 조회는 Vercel에 배포된 주소에서 사용할 수 있습니다.')
-  const response=await fetch('/api/findlist?'+new URLSearchParams(params))
+  const response=await fetch('/api/findlist?'+new URLSearchParams({...params,preview:previewTier()}))
   const result=await response.json()
   if(!response.ok) throw new Error(result.error || '조회에 실패했습니다.')
   return result
@@ -71,6 +71,37 @@ function filters(){
   extra(true);tell('최댓값을 최솟값 이상으로 입력해 주세요.');return null
  }
  return data
+}
+function previewTier(){
+ try{const v=sessionStorage.getItem('fl.preview');return ['free','standard','pro'].includes(v)?v:''}catch{return ''}
+}
+function previewButtons(){
+ const bar=document.createElement('div')
+ bar.className='tierSwitch'
+ bar.setAttribute('aria-label','회원 화면 미리보기');bar.title='선택한 등급을 다시 누르면 비회원으로 돌아갑니다.'
+ bar.innerHTML='<small>'+(previewTier()?'미리보기':'비회원')+'</small>'+[['free','무료'],['standard','스탠다드'],['pro','프로']].map(([id,name])=>'<button data-tier="'+id+'" aria-pressed="'+(previewTier()===id)+'">'+name+'</button>').join('')
+ bar.onclick=e=>{
+  const tier=e.target.dataset.tier
+  if(!tier)return
+  try{if(previewTier()===tier)sessionStorage.removeItem('fl.preview');else sessionStorage.setItem('fl.preview',tier)}catch{return tell('브라우저 저장을 허용해 주세요.')}
+  location.reload()
+ }
+ document.querySelector('main header').insertBefore(bar,$('quickSaved'))
+}
+function recommend(items){
+ if(!items.length)return ''
+ return '<section class="suggestBlock"><h2>함께 살펴볼 크리에이터</h2><div class="suggestRail">'+items.map(p=>'<article><div class="row">'+profile(p,true)+saveButton(p)+'</div><small>구독자 '+shortCount(p.subscribers,'명')+'</small><button class="suggestImages" data-channel="'+escapeText(p.id)+'" aria-label="'+escapeText(p.name)+' 상세">'+(p.videos||[]).filter(v=>image(v.image)).map(v=>'<img loading="lazy" alt="" src="'+image(v.image)+'">').join('')+'</button></article>').join('')+'</div></section>'
+}
+function searchGate(){
+
+ return '<section class="searchGate"><div aria-hidden="true">'+('<div class="ghostRow"><i></i><span></span><span></span><span></span></div>').repeat(3)+'</div><article><small>FINDLIST　MEMBERSHIP</small><h2>더 많은 크리에이터를 확인하세요</h2><a href="/studio.html#pricing">스탠다드 · 프로 살펴보기 →</a></article></section>'
+}
+function searchList(data,page){
+ const limit=data.limited
+ const rows=limit?data.rows.slice(0,4):data.rows
+ const draw=(a,i)=>!a.length?'':active.view==='table'?table(a,(limit?0:page-1)*12+i):cards(a)
+ const rec=data.suggestions||[]
+ return draw(rows.slice(0,3),0)+(page===1||limit?recommend(rec):'')+draw(rows.slice(3),3)+(limit&&data.count>4?searchGate():'')
 }
 async function render(){
   const serial=++requestId
@@ -107,8 +138,16 @@ async function render(){
   $('chips').innerHTML=['q',...fields].filter(k=>active[k]).map(k=>'<button data-clear="'+k+'">'+escapeText(caption(k,active[k]))+' ×</button>').join('')
   $('result').innerHTML='<div class="panel">채널 데이터를 불러오는 중입니다…</div>'
   try{
-    const {rows,count,classified}=await read(active)
+    const data=await read(active),{rows,count,classified}=data
     if(serial!==requestId)return
+    for(const x of $('search').querySelectorAll('input,select,button')){
+      if(data.guest&&!x.disabled){x.disabled=true;x.dataset.guestDisabled='1'}
+      else if(!data.guest&&x.dataset.guestDisabled){x.disabled=false;delete x.dataset.guestDisabled}
+    }
+    if(data.guest){
+      $('result').innerHTML='<section class="searchGate"><div class="guestSpace"></div><article><small>FINDLIST　MEMBERS</small><h2>회원 전용 검색입니다</h2><p>상단에서 회원 등급을 선택해 미리보세요.</p></article></section>'
+      return
+    }
     for(const p of rows)p.classified=classified
     $('category').options[0].text=classified?'전체 분야':'전체 발견 주제'
     for(const option of Array.from($('category').options).slice(1,5))option.disabled=!classified
@@ -118,8 +157,8 @@ async function render(){
     const control='<select class="right" id="sort" aria-label="정렬">'+options.map(([k,v])=>'<option value="'+k+'" '+(active.order===k?'selected':'')+'>'+v+'</option>').join('')+'</select>'
     const title=home?'<h2>인기 크리에이터</h2><small>구독자 기준 상위 5개</small><a class="right link" href="#channels">전체 '+num(count)+'개 보기 →</a>':
       '<h2>'+num(count)+(library?'개 광고 표시 영상':'개 채널')+'</h2>'+control+(library?'':'<div class="views"><button data-view="cards" aria-pressed="'+(active.view==='cards')+'">▦ 카드</button><button data-view="table" aria-pressed="'+(active.view==='table')+'">☷ 표</button></div>')
-    const body=rows.length?(library?ads(rows):home||active.view==='table'?table(rows,home?0:(page-1)*size):cards(rows)):'<div class="panel">조건에 맞는 결과가 없습니다.</div>'
-    const pager=home||pages<=1?'':'<div class="pager"><button data-page="'+(page-1)+'" '+(page<=1?'disabled':'')+'>이전</button>'+page+' / '+pages+'<button data-page="'+(page+1)+'" '+(page>=pages?'disabled':'')+'>다음</button></div>'
+    const body=rows.length?(library?ads(rows):home?table(rows,0):searchList(data,page)):'<div class="panel">조건에 맞는 결과가 없습니다.</div>'
+    const pager=home||pages<=1||(!library&&(data.limited))?'':'<div class="pager"><button data-page="'+(page-1)+'" '+(page<=1?'disabled':'')+'>이전</button>'+page+' / '+pages+'<button data-page="'+(page+1)+'" '+(page>=pages?'disabled':'')+'>다음</button></div>'
     $('result').innerHTML='<div class="row">'+title+'</div>'+body+pager
     try{
       const prev=JSON.parse(sessionStorage.getItem('fl.return'))
@@ -439,6 +478,7 @@ function reportRows(p,items){
 }
 
 drawTray()
+previewButtons()
 if(!$('report')){
   window.onhashchange=render
   render()

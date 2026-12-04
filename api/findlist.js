@@ -37,6 +37,29 @@ module.exports = async function handler(req, res) {
     }
   }
   try {
+    const access={premium:false,signedIn:false}
+    const get=async(path,bearer)=>{
+      const r=await fetch(url+path,{headers:{apikey:key,...(bearer?{Authorization:'Bearer '+bearer}:{})},redirect:'error',signal:AbortSignal.timeout(5000)})
+      if(!r.ok)throw Error()
+      return r.json()
+    }
+    const token=req.cookies?.fl_member
+    if(token&&(section==='channels'||section==='detail')){
+      try{
+        const user=await get('/auth/v1/user',token)
+        if(/^[a-f0-9-]{36}$/i.test(user.id)){
+          access.signedIn=true
+          const [member]=await get('/rest/v1/findlist_members?select=premium_until&user_id=eq.'+user.id)
+          access.premium=Date.parse(member?.premium_until)>Date.now()
+        }
+      }catch{}
+    }
+    const preview=['free','standard','pro'].includes(q.preview)?q.preview:''
+    const full=preview?preview!=='free':access.premium
+    if((section==='channels'||section==='ads')&&!preview&&!access.signedIn)
+      return res.status(200).json({guest:true,count:0,rows:[]})
+    if(section==='channels'&&!full)body.page_no=1
+    if(section==='home'){body.page_no=1;body.query_text='';body.category='';body.minimum=0;body.days=0;body.ordering='subs'}
     const response = await fetch(url + '/rest/v1/rpc/'+rpc, {
       method:'POST', redirect:'error', signal:AbortSignal.timeout(15000),
       headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body)
@@ -53,29 +76,26 @@ module.exports = async function handler(req, res) {
       result.ratings=[0,1,2].map(mode=>scoreData(result,mode))
       delete result.fees
       delete result.audience
-      result.premium=false
-      result.signedIn=false
-      try{
-        const token=req.cookies?.fl_member
-        if(token){
-          const get=async(path,bearer)=>{
-            const r=await fetch(url+path,{headers:{apikey:key,...(bearer?{Authorization:'Bearer '+bearer}:{})},redirect:'error',signal:AbortSignal.timeout(5000)})
-            if(!r.ok)throw Error()
-            return r.json()
-          }
-          const user=await get('/auth/v1/user',token)
-          if(/^[a-f0-9-]{36}$/i.test(user.id)){
-            result.signedIn=true
-            const [member]=await get('/rest/v1/findlist_members?select=premium_until&user_id=eq.'+user.id)
-            if(Date.parse(member?.premium_until)>Date.now()){
-              result.premium=true
-              result.fees=estimateFees(result)
-              const [demo]=await get('/rest/v1/findlist_audience?select=distribution&channel_id=eq.'+q.target)
-              result.audience=demo?.distribution||null
-            }
-          }
-        }
-      }catch{ /* Keep public metrics available if authentication is unavailable. */ }
+      result.premium=access.premium
+      result.signedIn=access.signedIn
+      if(access.premium){
+        result.fees=estimateFees(result)
+        try{
+          const [demo]=await get('/rest/v1/findlist_audience?select=distribution&channel_id=eq.'+q.target)
+          result.audience=demo?.distribution||null
+        }catch{}
+      }
+    }
+    if(section==='channels'){
+      const rows=result.rows||[]
+      const limited=!full
+      const seen=new Set(rows.slice(0,4).map(p=>p.id))
+      const suggestions=rows.slice(4).filter(p=>!seen.has(p.id)&&seen.add(p.id))
+        .sort((a,b)=>(b.paidCount||0)-(a.paidCount||0)||Number(b.average||0)-Number(a.average||0))
+        .slice(0,Math.max(0,Math.min(3,result.count-5)))
+        .map(({id,name,image,subscribers,categories,videos})=>({id,name,image,subscribers,categories,videos:(videos||[]).slice(0,3).map(({image})=>({image}))}))
+      return res.status(200).json({count:result.count,classified:result.classified,rows:limited?rows.slice(0,4):rows,
+        suggestions:limited?suggestions:[],limited,locked:limited&&result.count>4})
     }
     res.status(200).json(result)
   } catch {
