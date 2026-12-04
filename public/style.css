@@ -219,3 +219,45 @@ dialog{width:min(1050px,95vw);padding:26px;box-shadow:0 16px 65px #102f3040}
 #report .keyCards b{font-size:clamp(17px,1.4vw,23px);letter-spacing:-.5px}
 .keyCards span{font-size:11px;color:#59746e}.flGauges article>em{display:block;font-size:12px;font-style:normal;font-weight:700;margin:4px auto}.flDial path{stroke-width:8}.flGauges article{box-shadow:0 3px 12px #143d3305}.audLegend small{display:block}
 @media(min-width:1261px) and (max-width:1370px){#report .keyCards button{padding:12px 9px}}
+@media screen{
+#report{font-size:13px}
+#report .reportTop{font-size:12px;margin:0;min-height:18px}
+#report .reportHead{padding:12px 16px;margin:7px 0 10px;gap:10px;border-radius:13px}
+#report .reportHead>div:first-child{min-width:0;position:relative;padding-left:65px}
+#report .reportHead .person{min-width:0;display:block}
+#report .reportHead img{position:absolute;left:0;top:50%;transform:translateY(-50%);width:54px;height:54px}
+#report .reportHead strong{font-size:18px;line-height:1.3;letter-spacing:-.5px}
+#report .reportHead .person small{display:block;margin:3px 0 0;font-size:11px;overflow-wrap:anywhere}
+#report .reportHead p{margin:4px 0 0;font-size:11px;line-height:1.45}
+#report .reportHead .yactions{display:flex;gap:5px}
+#report .reportHead .yactions button{font-size:12px;height:33px;padding:0 9px;border-radius:8px;gap:4px}
+#report .yactions svg{width:14px;height:14px}
+#report>.keyCards{margin:0 0 10px;gap:8px}
+#report .keyCards button{padding:10px 12px;gap:4px;border-radius:11px}
+#report .keyCards b{font-size:17px;line-height:1.3}
+#report .keyCards i{width:17px;line-height:17px;font-size:12px}
+#report .panel{padding:15px;margin-top:10px;margin-bottom:10px}
+#report h2{font-size:16px;line-height:1.4}
+#report h3{font-size:14px}
+#report .dashTitle{min-height:30px}
+#report .dashTitle select{font-size:12px;padding:6px 9px;height:32px}
+#report .flSample{margin:1px 0 9px;font-size:12px}
+#report .flGauges{gap:8px}
+#report .flGauges article{padding:11px 4px 9px;font-size:13px;border-radius:10px}
+#report .flDial{max-width:128px;margin:6px auto 0}
+#report .flDial strong{font-size:20px}
+#report .flGauges article>em{margin:1px auto;font-size:11px}
+#report .flGauges article>span{font-size:11px}
+#report .flTips{gap:8px;margin:9px 0 6px}
+#report .flTips div{padding:9px 11px;font-size:12px}
+#report .flScores details{font-size:12px}
+#report .bench{margin:10px 0;padding:17px 19px;gap:18px;border-radius:13px}
+#report .bench h2{margin:6px 0 10px;color:white}
+#report .dashCharts .panel{margin-top:0}
+#report .reportTabs{margin-top:12px}
+#report .reportTabs button{font-size:13px;padding:10px}
+}
+@media screen and (min-width:1000px) and (max-width:1260px){#report>.keyCards{grid-template-columns:repeat(6,minmax(0,1fr))}#report .keyCards button{padding:9px 7px}#report .keyCards b{font-size:15px}#report .keyCards small{font-size:11px}}
+@media screen and (max-width:999px){#report .reportHead .yactions{display:grid;grid-template-columns:repeat(2,auto)}}
+@media screen and (max-width:680px){#report .reportHead{padding:12px}#report .reportHead .yactions{display:flex;justify-content:flex-end}#report .reportHead .yactions button{padding:0 6px}#report .flDial strong{font-size:16px}#report .panel{padding:11px}}
+@media screen and (max-width:430px){#report .reportHead .yactions{display:grid;grid-template-columns:repeat(2,1fr)}}
