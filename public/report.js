@@ -65,6 +65,12 @@ function proposal(p){
 function brands(p,pane){
  const ads=paidRows(p.videos),key='brands.'+p.id
  const data=new Map(stored(key))
+ if(!showFeature(p,'clips')){
+  pane.innerHTML='<h2>협업 브랜드</h2>'+([...new Set(ads.map(v=>data.get(v.id)).filter(Boolean))].map(esc).join(' · ')||'등록된 브랜드가 없습니다.')+'<p>협업 영상 목록 잠금</p>';return
+ }
+ if(!showFeature(p,'brands')){
+  pane.innerHTML='<h2>협업 브랜드 영상 목록</h2>'+ads.map(v=>'<p><button data-channel="'+esc(p.id)+'" data-video="'+esc(v.id)+'">'+esc(v.name)+'</button></p>').join('');return
+ }
  pane.innerHTML='<h2>협업 브랜드</h2><p class="hint">광고 표시 영상 '+ads.length+'편 · 브랜드 이름은 영상 확인 후 직접 기록하세요. 이 브라우저에만 저장됩니다.</p><div id="brandSummary"></div>'+ads.map((v,i)=>'<div class="brandEdit"><button data-channel="'+esc(p.id)+'" data-video="'+esc(v.id)+'">'+esc(v.name)+'</button><input aria-label="브랜드명 '+(i+1)+'" placeholder="브랜드명 입력" maxlength="60" id="brand'+i+'" value="'+esc(data.get(v.id)||'')+'"></div>').join('')
  function summarize(){
   const groups=new Map()
@@ -115,6 +121,7 @@ function ageBand(record){
  return {label,detail:'검색 비중 '+total+'%'}
 }
 const lockIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3" fill="currentColor"/><path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" stroke-width="2" fill="none"/></svg>'
+const showFeature=(p,k)=>p.premium&&FLPolicy.allow(k,p.id)
 function keyCards(p){
  const rows=p.videos,fee=p.fees?.find(Boolean)
  const entries=[
@@ -124,12 +131,12 @@ function keyCards(p){
  ['주요 관심 연령',p.premium?ageBand(p.audience||{}).label:'',3],
  ['예상 광고 단가',fee?feeLabel(fee):'추정 보류',4]]
  return '<div class="stats keyCards">'+entries.map(([name,val,target],i)=>{
-  const locked=i>=2&&!p.premium
+  const locked=i>=2&&!showFeature(p,['','','clips','audience','fees'][i])
   return '<button '+(locked?'data-upgrade':'data-jump="'+target+'"')+'><small>'+name+(locked?'':'<i aria-hidden="true">↘</i>')+'</small>'+(locked?'<b class="premiumPill">'+lockIcon+'확인하기</b>':'<b>'+esc(val)+'</b>')+'</button>'
  }).join('')+'</div>'
 }
 function lockedPane(i){
- return '<div class="premiumLine"><div><h2>'+(i===1?'협업 브랜드':i===3?'주요 관심층':'예상 광고 단가')+'</h2><small>'+(i===1?'브랜드별 협업 영상 목록':i===3?'성별 · 연령대별 검색 관심도':'브랜디드 · PPL · 숏폼')+'</small></div><button class="premiumPill" data-upgrade>'+lockIcon+'스탠다드 이상</button></div>'
+ return '<div class="premiumLine"><div><h2>'+(i===1?'협업 브랜드':i===3?'주요 관심층':'예상 광고 단가')+'</h2><small>'+(i===1?'브랜드별 협업 영상 목록':i===3?'성별 · 연령대별 검색 관심도':'브랜디드 · PPL · 숏폼')+'</small></div><button class="premiumPill" data-upgrade>'+lockIcon+'이용 조건 보기</button></div>'
 }
 async function memberRequest(data){
  const r=await fetch('/api/member',{method:'POST',headers:{'Content-Type':'application/json','X-Findlist':'member'},body:JSON.stringify(data)})
@@ -142,17 +149,17 @@ function applyTierControls(p){
  b.innerHTML=canDownload()?b.dataset.original:lockIcon+'다운로드 · PRO'
  b.title=canDownload()?'한 페이지 PDF로 저장':'프로 이상 이용 가능'
  const ad=$('rPaid')
- ad.hidden=!p.premium
- if(!p.premium&&ad.selectedIndex){ad.selectedIndex=0;ad.oninput()}
- $('seeAds').innerHTML=p.premium?'광고 표시 영상 보기 →':lockIcon+' 협업 영상 · 스탠다드'
+ ad.hidden=!showFeature(p,'clips')
+ if(ad.hidden&&ad.selectedIndex){ad.selectedIndex=0;ad.oninput()}
+ $('seeAds').innerHTML=showFeature(p,'clips')?'광고 표시 영상 보기 →':lockIcon+' 협업 영상 잠금'
  const tab=document.querySelector('button[data-section="1"]')
  if(tab)tab.textContent='협업 브랜드'+(p.premium?' · '+paidRows(p.videos).length:'')
 }
 function upgrade(p,download=false){
- showBox('<div class="premiumBox"><small>FINDLIST</small><h2>'+(download?'다운로드는 프로부터 이용할 수 있어요':'스탠다드부터 이용할 수 있어요')+'</h2><p>'+(download?'프로 · 프로페셔널':'협업 브랜드 · 협업 영상 · 관심층 분석 · 광고 단가 · 예산검색')+'</p><a class="link" href="/studio.html#pricing">요금제 비교 →</a></div>')
+ showBox('<div class="premiumBox"><small>FINDLIST</small><h2>'+(download?'다운로드 권한을 확인해 주세요':'등급 또는 잔여 횟수를 확인해 주세요')+'</h2><p>'+(download?'프로 · 프로페셔널':'협업 브랜드 · 협업 영상 · 관심층 분석 · 광고 단가 · 예산검색')+'</p><a class="link" href="/studio.html#pricing">요금제 비교 →</a></div>')
 }
 function audience(p,pane){
- const record=p.premium&&p.audience||{}
+ const record=showFeature(p,'audience')&&p.audience||{}
  const title='<h2>검색 관심층 분석</h2>'
  const groups=demoGroups.map(([,labels],g)=>combined(record,g))
  if(!groups.some(Boolean)){pane.innerHTML=title+'<p class="hint">확인된 검색자 분포가 없습니다.</p>';return}
@@ -172,12 +179,12 @@ async function switchReport(p,i){
  pane.dataset.section=i
  const all=p.videos
  if(i===0)return videoList(p)
- if(i===1){if(!p.premium){pane.innerHTML=lockedPane(i);return}return brands(p,pane)}
+ if(i===1){if(!showFeature(p,'brands')&&!showFeature(p,'clips')){pane.innerHTML=lockedPane(i);return}return brands(p,pane)}
  if(i===2){
   const top=byViews(all).slice(0,5)
   pane.innerHTML='<h2>조회수 상위 영상</h2>'+(top.length?reportRows(p,top):'<p>조회수 정보가 없습니다.</p>')+'<h3>영상 길이별 반응</h3>'+performance([['3분 이하',all.filter(v=>durationSec(v)&&durationSec(v)<=180)],['3분 초과',all.filter(v=>durationSec(v)>180)]])+'<small>길이가 확인된 영상만 포함합니다. 길이만으로 Shorts 여부를 판단하지 않습니다.</small>'
  }
- if((i===3||i===4)&&!p.premium){pane.innerHTML=lockedPane(i);return}
+ if((i===3||i===4)&&!showFeature(p,i===3?'audience':'fees')){pane.innerHTML=lockedPane(i);return}
  if(i===3)return audience(p,pane)
  if(i===4)return quotes(p,pane)
  if(i===5)pane.innerHTML='<h2>채널 누적 실적</h2>'+stats([['구독자',shortCount(p.subscribers,'명')],['공개 영상',shortCount(p.total,'편')],['누적 조회수',shortCount(p.views,'회')],['채널 개설일',date(p.created)]])+'<h3>구독자 성장 추이</h3><p>구독자 기록이 더 쌓이면 주별 변화를 확인할 수 있습니다.</p>'+analysisPanel(p).split('<div class="row">')[0]
@@ -277,15 +284,15 @@ function attachReport(p){
  })
  plotVideos(p,'views')
  $('metricSelect').onchange=e=>plotVideos(p,e.target.value)
- $('seeAds').onclick=()=>{if(!p.premium)return upgrade(p);$('rPaid').selectedIndex=1;$('rTerm').value='';$('rLength').selectedIndex=0;$('rPaid').oninput();jump(0)}
+ $('seeAds').onclick=()=>{if(!showFeature(p,'clips'))return upgrade(p);$('rPaid').selectedIndex=1;$('rTerm').value='';$('rLength').selectedIndex=0;$('rPaid').oninput();jump(0)}
  applyTierControls(p)
- $('pdfSummary').onclick=()=>{if(!canDownload())return upgrade(p,true);buildSheet(p);window.print()}
+ $('pdfSummary').onclick=()=>{if(!canDownload())return upgrade(p,true);buildSheet(p);window.print();FLPolicy.take('pdf');applyTierControls(p)}
  window.addEventListener('beforeprint',()=>buildSheet(p))
 }
 function summaryHTML(p){
  const all=p.videos,ads=paidRows(all),plain=all.filter(v=>v.paid===false)
  const recent=all.slice(0,20).reverse(), peak=Math.max(1,...recent.map(v=>v.views||0))
- const record=p.premium&&p.audience||{}
+ const record=showFeature(p,'audience')&&p.audience||{}
  const demo=demoGroups.map(([title,labels],g)=>{
   const values=combined(record,g)
   return '<div><b>'+title+'</b>'+(values?labels.map((name,i)=>'<div class="paperBar"><span>'+name+'</span><div><i style="width:'+values[i]+'%"></i></div><strong>'+values[i]+'%</strong></div>').join(''):'<p>확인된 자료 없음</p>')+'</div>'
@@ -298,10 +305,10 @@ function summaryHTML(p){
  stats([['구독자',shortCount(p.subscribers,'명')],['영상 평균 조회수',average(all,'views')],['누적 조회수',shortCount(p.views,'회')],['광고 표시 비중',share]])+
  benchmark(p,true)+'<h2>광고 표시 여부별 성과</h2>'+performance([['전체',all],['광고 표시',ads],['표시 없음',plain]])+
  '<h2>영상별 조회수　<small>최근 '+recent.length+'편 · 게시일순　/　진한 색은 광고 표시 영상</small></h2><div class="paperChart">'+recent.map(v=>'<div style="height:'+(v.views?Math.max(2,v.views/peak*100):0)+'%;background:'+(v.paid===true?'#11634f':'#a0cfc1')+'"></div>').join('')+'</div><div class="plotLegend"><small>'+date(recent[0]?.date)+'</small><small>최고 '+shortCount(byViews(recent)[0]?.views,'회')+'</small><small>'+date(recent.at(-1)?.date)+'</small></div>'+
- (p.premium? '<h2>검색 관심층 · '+ageBand(record).label+'　<small>채널명 검색 기준 '+esc(record.day||'')+' · 실제 시청자와 다를 수 있습니다.</small></h2><div class="paperDemo">'+demo+'</div>':'')+
+ (showFeature(p,'audience')? '<h2>검색 관심층 · '+ageBand(record).label+'　<small>채널명 검색 기준 '+esc(record.day||'')+' · 실제 시청자와 다를 수 있습니다.</small></h2><div class="paperDemo">'+demo+'</div>':'')+
  '<h2>대표 영상　<small>광고 표시 영상 중 조회수 1위 우선 · 나머지는 조회수순</small></h2>'+
  (picks.map(v=>'<div class="paperVideo"><small>'+(v.paid===true?'광고 표시':v.paid===false?'표시 없음':'미확인')+'</small><span>'+esc(v.name)+'</span><b>'+shortCount(v.views,'회')+'</b></div>').join('')||'<p>조회수 자료 없음</p>')+
- (p.premium? '<footer>예상 단가　'+['브랜디드','PPL','숏폼'].map((x,i)=>x+' '+feeLabel(p.fees?.[i])).join('　·　')+'</footer>':'<footer>파인리스트 · 채널 리포트</footer>')
+ (showFeature(p,'fees')? '<footer>예상 단가　'+['브랜디드','PPL','숏폼'].map((x,i)=>x+' '+feeLabel(p.fees?.[i])).join('　·　')+'</footer>':'<footer>파인리스트 · 채널 리포트</footer>')
 }
 function buildSheet(p){
  if(!canDownload()){$('printSheet')?.remove();return}
@@ -336,8 +343,9 @@ async function loadReport(){
   if(!/^UC[\w-]{22}$/.test(targetId))throw Error('채널 주소를 확인해 주세요.')
   const p=await read({section:'detail',target:targetId})
   const tier=previewTier()
-  if(tier==='free'){p.premium=false;delete p.audience;delete p.fees}
-  if(paidTier()&&p.previewFees){
+  if(!tier){p.premium=false;delete p.audience;delete p.fees}
+  if(tier)p.premium=true
+  if(tier&&p.previewFees){
    p.premium=true
    p.fees=p.previewFees
   }
@@ -345,6 +353,14 @@ async function loadReport(){
    const local=stored('naver.dist.'+p.id)[0]
    if(local&&(!p.audience||(local.day||'')>=(p.audience.day||'')))p.audience=local
   }
+  function recordUsage(){
+   if(!p.premium)return
+   if(p.videos.some(v=>v.paid===true))FLPolicy.take('clips',p.id)
+   if(stored('brands.'+p.id).length)FLPolicy.take('brands',p.id)
+   if(p.audience)FLPolicy.take('audience',p.id)
+   if(p.fees?.some(Boolean))FLPolicy.take('fees',p.id)
+  }
+  recordUsage()
   visit(p)
   paintReport(p)
   window.refreshTier=async()=>{
@@ -361,17 +377,17 @@ async function loadReport(){
    delete p.fees
    delete p.audience
    update()
-   if(mode==='free')return
+   if(!mode)return
    try{
     const data=await read({section:'detail',target:targetId})
     if(mode!==previewTier())return
-    p.premium=!!data.premium||(paidTier()&&Array.isArray(data.previewFees))
+    p.premium=!!mode
     if(p.premium){
       p.fees=data.fees||data.previewFees
       const local=stored('naver.dist.'+p.id)[0]
       p.audience=local&&(!data.audience||(local.day||'')>=(data.audience.day||''))?local:data.audience
     }
-    update()
+    recordUsage();update()
    }catch{tell('채널 정보를 불러오지 못했어요. 잠시 후 다시 눌러 주세요.')}
   }
  }catch(e){reportRoot.innerHTML='<a href="/#channels">← 유튜브 검색</a><p class="panel">'+esc(e.message)+'</p><button id="retryReport">다시 시도</button>';$('retryReport').onclick=loadReport}

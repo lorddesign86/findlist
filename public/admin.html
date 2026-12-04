@@ -1,0 +1,20 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>기능 관리 · 파인리스트</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f3f7f6;color:#123d37;font:14px/1.6 system-ui,sans-serif}header{background:#103e37;color:white}main,header div{max-width:1100px;margin:auto;padding:20px}header div,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header b{font-size:23px;letter-spacing:-1px;margin-right:auto}a{color:inherit}h1{font-size:24px;margin:20px 0 4px}p,small{color:#527069}section{overflow:auto;border:1px solid #d5e4de;border-radius:14px;background:white;margin:22px 0}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:15px 12px;text-align:left;border-bottom:1px solid #e1ece7}thead{background:#e6f3ed}select,input,button{font:inherit;color:inherit;background:white;border:1px solid #ccddd6;padding:8px;border-radius:7px}input{width:77px;margin-left:4px}button{cursor:pointer;padding:9px 15px}button:last-child{background:#11654f;color:white}output{margin-left:auto;color:#086047}select:has(option[value="0"]:checked){color:#788780;background:#f6f7f8}</style>
+<header><div><b>findlist　<small style="color:#ace4ce;font-size:13px">관리자 · 테스트</small></b><a href="/#channels">채널 검색 ↗</a><a href="/#budget">예산검색 ↗</a></div></header>
+<main><h1>등급별 기능 관리</h1><p>이 브라우저의 테스트 화면에만 적용됩니다. 다른 탭은 저장 후 새로고침하세요. 비회원은 검색할 수 없습니다.</p>
+<form><section><table><thead></thead><tbody></tbody></table></section>
+<p>월 한도는 매월 1일 한국 시간 기준으로 갱신됩니다. 채널 분석은 같은 채널을 다시 열어도 해당 항목에서 한 번만 계산합니다. 예산검색과 새로 받기는 별도로 계산합니다. 다운로드는 인쇄 창을 열 때 계산합니다.</p>
+<footer><button type="button" id="base">기본값 불러오기</button><button type="button" id="clear">테스트 사용량 초기화</button><output aria-live="polite"></output><button>설정 저장</button></footer></form></main>
+<script src="/policy.js?v=6"></script><script>
+const P=FLPolicy,$=x=>document.querySelector(x)
+$('thead').innerHTML='<tr><th>기능</th>'+P.names.map(n=>'<th>'+n+'</th>').join('')+'</tr>'
+function draw(r){
+ $('tbody').innerHTML=Object.entries(P.fields).map(([k,label])=>'<tr><th>'+label+'</th>'+r[k].map((v,i)=>'<td><select aria-label="'+P.names[i]+label+'"><option value="0">잠금</option><option value="-1">무제한</option><option value="1">월 한도</option></select><input type="number" min="1" max="999999" required aria-label="'+P.names[i]+label+' 월 횟수" value="'+(v>0?v:10)+'"></td>').join('')+'</tr>').join('')
+ document.querySelectorAll('tbody tr').forEach((tr,j)=>tr.querySelectorAll('select').forEach((s,i)=>{s.value=Math.sign(r[Object.keys(P.fields)[j]][i]);s.onchange=()=>s.nextElementSibling.hidden=s.nextElementSibling.disabled=s.value!=='1';s.onchange()}))
+}
+draw(P.rules())
+$('form').oninput=()=>$('output').textContent='저장 전'
+$('#base').onclick=()=>{draw(P.defaults);$('output').textContent='기본값 선택 · 저장 전'}
+$('#clear').onclick=()=>{if(confirm('이번 달 테스트 사용량을 초기화할까요?')){P.reset();$('output').textContent='초기화 완료'}}
+$('form').onsubmit=e=>{e.preventDefault();const r={};document.querySelectorAll('tbody tr').forEach((tr,j)=>r[Object.keys(P.fields)[j]]=Array.from(tr.querySelectorAll('select'),s=>s.value==='1'?+s.nextElementSibling.value:+s.value));P.save(r);$('output').textContent='저장 완료'}
+</script></html>

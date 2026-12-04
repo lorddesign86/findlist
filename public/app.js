@@ -44,7 +44,7 @@ function ads(rows){
 let active, requestId=0, currentDetail, detailId=0
 async function read(params){
   if(location.protocol==='file:') throw new Error('실시간 조회는 Vercel에 배포된 주소에서 사용할 수 있습니다.')
-  const response=await fetch('/api/findlist?'+new URLSearchParams({...params,preview:previewTier()}),{cache:'no-store'})
+  const response=await fetch('/api/findlist?'+new URLSearchParams({...params,preview:params.section==='detail'&&previewTier()==='free'&&['fees','budget'].some(f=>FLPolicy.cap(f))?'standard':previewTier()}),{cache:'no-store'})
   const result=await response.json()
   if(!response.ok) throw new Error(result.error || '조회에 실패했습니다.')
   return result
@@ -76,7 +76,7 @@ function previewTier(){
  try{const v=sessionStorage.getItem('fl.preview');return ['free','standard','pro','professional'].includes(v)?v:''}catch{return ''}
 }
 function paidTier(){return ['standard','pro','professional'].includes(previewTier())}
-function canDownload(){return ['pro','professional'].includes(previewTier())}
+function canDownload(){return FLPolicy.allow('pdf')}
 function previewButtons(){
  const bar=document.createElement('div')
  bar.className='tierSwitch'
@@ -205,7 +205,8 @@ function displayDetail(p,video){
     $('matches').textContent=items.length+'건'
     $('gallery').innerHTML=items.length?(listing?reportRows(p,items):thumbs({...p,videos:items})):'<small>조건에 맞는 영상이 없습니다.</small>'
   }
-  $('paidOnly').parentElement.hidden=!paidTier()
+  $('paidOnly').parentElement.hidden=!FLPolicy.allow('clips',p.id)
+  $('paidOnly').onchange=()=>{if($('paidOnly').checked&&!FLPolicy.take('clips',p.id))$('paidOnly').checked=false;refresh()}
   for(const key of ['within','paidOnly','videoSort'])$(key).oninput=refresh
   refresh()
   $('popup').scrollTop=0
@@ -401,15 +402,14 @@ function workPage(part,params,serial){
 }
 function emptyWork(msg){return '<div class="workEmpty">'+msg+'<a href="#channels">채널 찾기 →</a></div>'}
 function budgetPage(serial){
- if(!paidTier())return pageBody('<h2>예산검색</h2><p>스탠다드 이상에서 이용할 수 있습니다.</p><a href="/studio.html#pricing">요금제 보기 →</a>')
+ if(!FLPolicy.cap('budget'))return pageBody('<h2>예산검색</h2><p>현재 등급에서는 이용할 수 없습니다.</p><a href="/studio.html#pricing">요금제 보기 →</a>')
  pageBody('<form class="row" id="budgetForm"><label>총예산(만원) <input type="number" id="budgetWon" min="1" max="10000000" value="500" required></label><label>인원 <input type="number" id="budgetSize" min="1" max="12" value="3" required></label><select id="budgetType" aria-label="광고 유형"><option>브랜디드</option><option>PPL</option><option>숏폼</option></select><select id="budgetCategory" aria-label="분야">'+$('category').innerHTML+'</select><button class="primary">후보 검색</button></form><div id="budgetRows"></div>')
- const limit={standard:20,pro:60,professional:200}[previewTier()]
- const key='fl.budget.test.'+previewTier()+'.'+new Date().toISOString().slice(0,7)
- let used=Number(sessionStorage.getItem(key)||0),rows=[],seen=new Set(),signature=''
+ let rows=[],seen=new Set(),signature=''
+ const left=f=>FLPolicy.cap(f)<0?'무제한':Math.max(0,FLPolicy.cap(f)-FLPolicy.used(f).length)+'회'
  const meter=document.createElement('p')
  meter.className='hint'
  $('budgetForm').after(meter)
- const count=()=>meter.textContent='테스트 · 이번 달 '+(limit-used)+'/'+limit+'회 남음 · 검색 및 새로 받기 각 1회'
+ const count=()=>meter.textContent='테스트 · 검색 잔여 '+left('budget')+' · 새로 받기 잔여 '+left('reroll')
  count()
  const target=$('budgetRows')
  const paint=()=>{
@@ -427,7 +427,8 @@ function budgetPage(serial){
   try{
    const sig=JSON.stringify([size,cap,type,category])
    target.hidden=false
-   if(used>=limit){meter.textContent='이번 달 테스트 횟수를 모두 사용했습니다.';return}
+   const action=sig===signature?'reroll':'budget'
+   if(!FLPolicy.allow(action)){meter.textContent='이번 달 테스트 횟수를 모두 사용했습니다.';return}
    const same=sig===signature
    const found=same?rows.filter(r=>r.pin):[],keep=found.length
    if(keep===size){meter.textContent='새 후보를 받으려면 고정을 해제하세요.';return}
@@ -455,7 +456,7 @@ function budgetPage(serial){
    if(!same)seen.clear()
    rows=found;signature=sig
    rows.forEach(r=>seen.add(r.p.id))
-   paint();sessionStorage.setItem(key,String(++used));count()
+   paint();FLPolicy.take(action);count()
   }catch{if(rows.length)paint();else target.textContent='';meter.textContent='조회 실패 · 다시 시도해 주세요.'}finally{submit.disabled=false;e.target.querySelectorAll('input,select').forEach(el=>el.disabled=false)}
  }
 }
