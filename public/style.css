@@ -210,3 +210,12 @@ dialog{width:min(1050px,95vw);padding:26px;box-shadow:0 16px 65px #102f3040}
 @media(max-width:900px){#report .flGauges{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){#report .reportHead{grid-template-columns:1fr;padding:15px}#report .reportHead .yactions{display:flex;width:100%;justify-content:flex-end;gap:5px}#report .reportHead .yactions button{font-size:12px;padding:0 8px}#report>.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:435px){#report .reportHead .yactions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#report .keyCards button{display:grid;min-width:0;gap:8px;text-align:left;padding:15px;border:1px solid #e0eae6;border-radius:15px;background:#fff;color:#143933;box-shadow:0 4px 12px #143d3305;transition:box-shadow .2s,border-color .2s}
+#report .keyCards button:is(:hover,:focus-visible){border-color:#6bb59e;box-shadow:0 5px 15px #16453814}
+#report .keyCards button:nth-child(4){background:linear-gradient(125deg,#e8faf2,#f8fffc);border-color:#c8e9db}
+#report .keyCards small{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#506a66}
+#report .keyCards i{font:14px Arial;background:#edf5f1;border-radius:50%;width:21px;line-height:21px;text-align:center;color:#216b57}
+#report .keyCards b{font-size:clamp(17px,1.4vw,23px);letter-spacing:-.5px}
+.keyCards span{font-size:11px;color:#59746e}.flGauges article>em{display:block;font-size:12px;font-style:normal;font-weight:700;margin:4px auto}.flDial path{stroke-width:8}.flGauges article{box-shadow:0 3px 12px #143d3305}.audLegend small{display:block}
+@media(min-width:1261px) and (max-width:1370px){#report .keyCards button{padding:12px 9px}}
