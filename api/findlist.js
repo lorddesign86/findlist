@@ -54,10 +54,11 @@ module.exports = async function handler(req, res) {
         }
       }catch{}
     }
-    const preview=['free','standard','pro'].includes(q.preview)?q.preview:''
+    const preview=['free','standard','pro','professional'].includes(q.preview)?q.preview:''
     const full=preview?preview!=='free':access.premium
     if((section==='channels'||section==='ads')&&!preview&&!access.signedIn)
       return res.status(200).json({guest:true,count:0,rows:[]})
+    if(section==='ads'&&!full)return res.status(200).json({paidOnly:true,rows:[],count:0})
     if(section==='channels'&&!full)body.page_no=1
     if(section==='home'){body.page_no=1;body.query_text='';body.category='';body.minimum=0;body.days=0;body.ordering='subs'}
     const response = await fetch(url + '/rest/v1/rpc/'+rpc, {
@@ -75,7 +76,7 @@ module.exports = async function handler(req, res) {
     if(section==='detail'&&Array.isArray(result.videos)){
       result.ratings=[0,1,2].map(mode=>scoreData(result,mode))
       delete result.previewFees
-      if(preview==='pro'&&!access.premium)result.previewFees=estimateFees(result)
+      if(preview&&full&&!access.premium)result.previewFees=estimateFees(result)
       delete result.fees
       delete result.audience
       result.premium=access.premium

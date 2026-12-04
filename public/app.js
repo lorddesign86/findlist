@@ -73,14 +73,16 @@ function filters(){
  return data
 }
 function previewTier(){
- try{const v=sessionStorage.getItem('fl.preview');return ['free','standard','pro'].includes(v)?v:''}catch{return ''}
+ try{const v=sessionStorage.getItem('fl.preview');return ['free','standard','pro','professional'].includes(v)?v:''}catch{return ''}
 }
+function paidTier(){return ['standard','pro','professional'].includes(previewTier())}
+function canDownload(){return ['pro','professional'].includes(previewTier())}
 function previewButtons(){
  const bar=document.createElement('div')
  bar.className='tierSwitch'
  bar.setAttribute('aria-label','회원 등급 테스트')
  bar.title='선택한 버튼을 다시 누르면 비회원 화면으로 돌아갑니다.'
- bar.innerHTML=[['free','무료'],['standard','스탠다드'],['pro','프로']].map(([id,name])=>'<button type="button" data-tier="'+id+'" aria-pressed="'+(previewTier()===id)+'">'+name+'</button>').join('')
+ bar.innerHTML=[['free','무료'],['standard','스탠다드'],['pro','프로'],['professional','프로페셔널']].map(([id,name])=>'<button type="button" data-tier="'+id+'" aria-pressed="'+(previewTier()===id)+'">'+name+'</button>').join('')
  bar.onclick=async e=>{
   const tier=e.target.dataset.tier
   if(!tier||bar.ariaBusy==='true')return
@@ -89,7 +91,7 @@ function previewButtons(){
   bar.ariaBusy='true'
   try{
    if($('report'))await window.refreshTier?.()
-   else if(['channels','ads'].includes(active?.section))await render(true)
+   else if(['channels','ads','budget'].includes(active?.section))await render(true)
   }finally{bar.ariaBusy='false'}
  }
  document.querySelector('main header').insertBefore(bar,$('quickSaved'))
@@ -100,7 +102,7 @@ function recommend(items){
 }
 function searchGate(){
 
- return '<section class="searchGate"><div aria-hidden="true">'+('<div class="ghostRow"><i></i><span></span><span></span><span></span></div>').repeat(3)+'</div><article><small>FINDLIST　MEMBERSHIP</small><h2>더 많은 크리에이터를 확인하세요</h2><a href="/studio.html#pricing">스탠다드 · 프로 살펴보기 →</a></article></section>'
+ return '<section class="searchGate"><div aria-hidden="true">'+('<div class="ghostRow"><i></i><span></span><span></span><span></span></div>').repeat(3)+'</div><article><small>FINDLIST　MEMBERSHIP</small><h2>더 많은 크리에이터를 확인하세요</h2><a href="/studio.html#pricing">유료 요금제 보기 →</a></article></section>'
 }
 function searchList(data,page){
  const limit=data.limited
@@ -150,6 +152,7 @@ async function render(switching=false){
       if(data.guest&&!x.disabled){x.disabled=true;x.dataset.guestDisabled='1'}
       else if(!data.guest&&x.dataset.guestDisabled){x.disabled=false;delete x.dataset.guestDisabled}
     }
+    if(data.paidOnly){$('result').innerHTML=searchGate();return}
     if(data.guest){
       $('result').innerHTML='<section class="searchGate"><div class="guestSpace"></div><article><small>FINDLIST　MEMBERS</small><h2>회원 전용 검색입니다</h2><p>상단에서 회원 등급을 선택해 미리보세요.</p></article></section>'
       return
@@ -202,6 +205,7 @@ function displayDetail(p,video){
     $('matches').textContent=items.length+'건'
     $('gallery').innerHTML=items.length?(listing?reportRows(p,items):thumbs({...p,videos:items})):'<small>조건에 맞는 영상이 없습니다.</small>'
   }
+  $('paidOnly').parentElement.hidden=!paidTier()
   for(const key of ['within','paidOnly','videoSort'])$(key).oninput=refresh
   refresh()
   $('popup').scrollTop=0
@@ -366,7 +370,7 @@ function visit(p){
 function candidateList(rows,folder=-1){
   return rows.map((x,i)=>'<div class="entry">'+pickButton(x)+'<button class="who" data-channel="'+escapeText(x.id)+'">'+escapeText(x.name)+'</button>'+saveButton(x)+(folder<0?'':'<button data-unlink="'+folder+'" data-index="'+i+'">제외</button>')+'</div>').join('')
 }
-const workPages={favorites:['즐겨찾기','saved'],recent:['최근 본 계정','recent'],compare:['인플루언서 비교','compareNav'],calculator:['유튜브 수익 계산기','calc']}
+const workPages={budget:['예산검색','budgetNav'],favorites:['즐겨찾기','saved'],recent:['최근 본 계정','recent'],compare:['인플루언서 비교','compareNav'],calculator:['유튜브 수익 계산기','calc']}
 function goPage(hash){
  if($('report')){location.href='/#'+hash;return}
  if(location.hash==='#'+hash)render()
@@ -383,6 +387,7 @@ function workPage(part,params,serial){
  $('crumb').textContent='파인리스트　/　'+name
  $('workspace').innerHTML='<div class="workTitle"><h1>'+name+'</h1><a href="#channels">유튜브 검색 ↗</a></div><section class="panel" id="workBody"></section>'
  window.scrollTo(0,0)
+ if(part==='budget')return budgetPage(serial)
  if(part==='favorites'){
   const i=folders.findIndex(f=>f.name===params.get('folder'))
   if(i>=0)return folderPage(i)
@@ -395,6 +400,65 @@ function workPage(part,params,serial){
  pageBody('<div class="row"><h2>비교할 채널 선택</h2><small>2~4개</small></div>'+(candidateList(rows)||emptyWork('유튜브 검색에서 채널을 선택해 주세요.')))
 }
 function emptyWork(msg){return '<div class="workEmpty">'+msg+'<a href="#channels">채널 찾기 →</a></div>'}
+function budgetPage(serial){
+ if(!paidTier())return pageBody('<h2>예산검색</h2><p>스탠다드 이상에서 이용할 수 있습니다.</p><a href="/studio.html#pricing">요금제 보기 →</a>')
+ pageBody('<form class="row" id="budgetForm"><label>총예산(만원) <input type="number" id="budgetWon" min="1" max="10000000" value="500" required></label><label>인원 <input type="number" id="budgetSize" min="1" max="12" value="3" required></label><select id="budgetType" aria-label="광고 유형"><option>브랜디드</option><option>PPL</option><option>숏폼</option></select><select id="budgetCategory" aria-label="분야">'+$('category').innerHTML+'</select><button class="primary">후보 검색</button></form><div id="budgetRows"></div>')
+ const limit={standard:20,pro:60,professional:200}[previewTier()]
+ const key='fl.budget.test.'+previewTier()+'.'+new Date().toISOString().slice(0,7)
+ let used=Number(sessionStorage.getItem(key)||0),rows=[],seen=new Set(),signature=''
+ const meter=document.createElement('p')
+ meter.className='hint'
+ $('budgetForm').after(meter)
+ const count=()=>meter.textContent='테스트 · 이번 달 '+(limit-used)+'/'+limit+'회 남음 · 검색 및 새로 받기 각 1회'
+ count()
+ const target=$('budgetRows')
+ const paint=()=>{
+  target.innerHTML='<h2>추천 후보 '+rows.length+'명</h2><p class="hint">구독자순 최대 36개 채널 · 1인당 예산 이내의 예상 단가</p>'+rows.map(({p,range},i)=>'<div class="entry"><label><input type="checkbox" data-pin="'+i+'"> 고정</label>'+profile(p,true)+'<b>'+num(range[0]/10000)+'~'+num(range[1]/10000)+'만원</b>'+saveButton(p)+'</div>').join('')+'<button id="refreshBudget" type="button">고정 제외 새로 받기 · 1회</button>'
+  target.querySelectorAll('[data-pin]').forEach(b=>{b.checked=!!rows[b.dataset.pin].pin;b.onchange=()=>rows[b.dataset.pin].pin=b.checked})
+  $('refreshBudget').onclick=()=>$('budgetForm').requestSubmit()
+ }
+ $('budgetForm').oninput=()=>{target.hidden=true}
+ $('budgetForm').onsubmit=async e=>{
+  e.preventDefault()
+  const target=$('budgetRows'),size=+$('budgetSize').value,cap=+$('budgetWon').value*10000/size,type=$('budgetType').selectedIndex
+  const category=$('budgetCategory').value
+  const submit=e.target.querySelector('button')
+  submit.disabled=true
+  try{
+   const sig=JSON.stringify([size,cap,type,category])
+   target.hidden=false
+   if(used>=limit){meter.textContent='이번 달 테스트 횟수를 모두 사용했습니다.';return}
+   const same=sig===signature
+   const found=same?rows.filter(r=>r.pin):[],keep=found.length
+   if(keep===size){meter.textContent='새 후보를 받으려면 고정을 해제하세요.';return}
+   e.target.querySelectorAll('input,select').forEach(el=>el.disabled=true)
+   for(let page=1;page<=3&&found.length<size;page++){
+    target.textContent='채널별 예상 광고 단가 확인 중…'
+    const list=await read({section:'channels',category,page,order:'subs'})
+    if(serial!==requestId)return
+    for(let i=0;i<list.rows.length&&found.length<size;i+=4){
+     if(serial!==requestId)return
+     const group=await Promise.all(list.rows.slice(i,i+4).filter(x=>!same||!seen.has(x.id)).map(x=>read({section:'detail',target:x.id})))
+     for(const p of group){
+      const range=(p.previewFees||p.fees)?.[type]
+      if(range&&range[1]<=cap&&found.length<size)found.push({p,range})
+     }
+    }
+    if(page*12>=list.count)break
+   }
+   if(serial!==requestId)return
+   if(found.length===keep){
+    if(same)paint()
+    else target.textContent='예산에 맞는 후보가 없습니다.'
+    count();meter.textContent+=' · 새 후보 없음, 차감 없음';return
+   }
+   if(!same)seen.clear()
+   rows=found;signature=sig
+   rows.forEach(r=>seen.add(r.p.id))
+   paint();sessionStorage.setItem(key,String(++used));count()
+  }catch{if(rows.length)paint();else target.textContent='';meter.textContent='조회 실패 · 다시 시도해 주세요.'}finally{submit.disabled=false;e.target.querySelectorAll('input,select').forEach(el=>el.disabled=false)}
+ }
+}
 function revenuePage(){
  pageBody('<div class="incomeGrid"><div><h2>예상 수익 계산</h2><label>월 조회수<input id="monthly" type="number" min="0" max="1000000000000" value="100000"></label><label>조회수 1,000회당 수익 (원)<input id="rpm" type="number" min="0" max="10000000" value="2000"></label></div><div class="incomeResult"><span>예상 월 수익</span><strong id="estimate" aria-live="polite"></strong><div id="annual"></div></div></div><p class="hint">입력한 조회수와 수익이 매월 같다고 가정한 추정치입니다.</p>')
  const update=()=>{

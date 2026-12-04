@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>파인리스트 · 유튜브 크리에이터 검색</title>
-<link rel="stylesheet" href="/style.css?v=toggle4">
-<script defer src="/app.js?v=toggle4"></script>
+<link rel="stylesheet" href="/style.css?v=plans5">
+<script defer src="/app.js?v=plans5"></script>
 </head>
 <body>
 <aside>
@@ -18,7 +18,7 @@
 <small>인플루언서 관리</small><button id="saved"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.9 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>즐겨찾기<b id="savedCount"></b></button>
 
 <button id="recent"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6l4 2 M12 2a10 10 0 1 0 .1 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>최근 본 계정</button>
-<small>분석 도구</small><a href="/studio.html#budget"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 15l6 6 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M7 8l1.5 5 1.5-4 1.5 4L13 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>예산검색<sup>예시</sup></a>
+<small>분석 도구</small><a id="budgetNav" href="/#budget"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 15l6 6 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M7 8l1.5 5 1.5-4 1.5 4L13 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>예산검색<sup>예시</sup></a>
 <button id="compareNav"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v16H3z M14 4h7v16h-7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>인플루언서 비교</button>
 <button id="calc"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v20H5z M8 6h8 M8 12h2m3 0h2m-7 4h2m3 0h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>유튜브 수익 계산기</button>
 <small>랭킹</small><a href="#channels?order=subs&view=table"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v7a6 6 0 0 1-12 0z M12 16v5 M7 21h10 M6 5H2v5l4 2 M18 5h4v5l-4 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>인기 인플루언서</a>
@@ -37,7 +37,7 @@
 <div class="searchbox"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" id="keyword" maxlength="100" placeholder="채널명, 핸들, 영상 제목 또는 키워드" aria-label="검색어"><button class="primary">검색</button></div>
 <div class="filters">
 <select id="category" aria-label="분야"><option value="">전체 분야</option></select>
-<a class="budget" href="/studio.html#budget"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 15l6 6 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M7 8l1.5 5 1.5-4 1.5 4L13 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>예산검색 <sup>예시</sup></a><button type="button" id="more" aria-expanded="false">상세검색 ＋</button>
+<a class="budget" href="/#budget"><svg class="menuIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 15l6 6 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M7 8l1.5 5 1.5-4 1.5 4L13 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>예산검색 <sup>예시</sup></a><button type="button" id="more" aria-expanded="false">상세검색 ＋</button>
 <div id="extra" hidden>
 <label>구독자 수 (명)<span><input type="number" min="0" max="1000000000" id="min" aria-label="최소 구독자" placeholder="최소"><i class="channelOnly">–</i><input class="channelOnly" type="number" min="1" max="1000000000" id="max" aria-label="최대 구독자" placeholder="최대"></span></label>
 <label class="channelOnly">영상 평균 조회수 (회)<span><input type="number" min="0" max="100000000000" id="low" aria-label="최소 평균 조회수" placeholder="최소">–<input type="number" min="1" max="100000000000" id="high" aria-label="최대 평균 조회수" placeholder="최대"></span></label>

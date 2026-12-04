@@ -124,26 +124,32 @@ function keyCards(p){
  ['주요 관심 연령',p.premium?ageBand(p.audience||{}).label:'',3],
  ['예상 광고 단가',fee?feeLabel(fee):'추정 보류',4]]
  return '<div class="stats keyCards">'+entries.map(([name,val,target],i)=>{
-  const locked=i>=3&&!p.premium
+  const locked=i>=2&&!p.premium
   return '<button '+(locked?'data-upgrade':'data-jump="'+target+'"')+'><small>'+name+(locked?'':'<i aria-hidden="true">↘</i>')+'</small>'+(locked?'<b class="premiumPill">'+lockIcon+'확인하기</b>':'<b>'+esc(val)+'</b>')+'</button>'
  }).join('')+'</div>'
 }
 function lockedPane(i){
- return '<div class="premiumLine"><div><h2>'+(i===3?'주요 관심층':'예상 광고 단가')+'</h2><small>'+(i===3?'성별 · 연령대별 검색 관심도':'브랜디드 · PPL · 숏폼')+'</small></div><button class="premiumPill" data-upgrade>'+lockIcon+'프로으로 확인</button></div>'
+ return '<div class="premiumLine"><div><h2>'+(i===1?'협업 브랜드':i===3?'주요 관심층':'예상 광고 단가')+'</h2><small>'+(i===1?'브랜드별 협업 영상 목록':i===3?'성별 · 연령대별 검색 관심도':'브랜디드 · PPL · 숏폼')+'</small></div><button class="premiumPill" data-upgrade>'+lockIcon+'스탠다드 이상</button></div>'
 }
 async function memberRequest(data){
  const r=await fetch('/api/member',{method:'POST',headers:{'Content-Type':'application/json','X-Findlist':'member'},body:JSON.stringify(data)})
  if(!r.ok)throw Error()
  location.reload()
 }
-function upgrade(p){
- showBox('<div class="premiumBox"><small>FINDLIST　 PRO</small><h2>타깃과 광고 예산을 함께 확인하세요</h2><p>주요 관심 연령 · 성별 분포 · 유형별 예상 광고 단가</p><a class="link" href="/studio.html#pricing">요금제 미리보기 →</a>'+(p.signedIn?'<p>현재 활성화된 프로 이용권이 없습니다.</p>':'<form id="memberLogin"><b>기존 회원 로그인</b><input type="email" autocomplete="email" name="email" placeholder="이메일" required><input type="password" autocomplete="current-password" name="password" placeholder="비밀번호" required><button class="primary">로그인</button><small role="status"></small></form>')+'</div>')
- const form=$('memberLogin')
- if(form)form.onsubmit=async e=>{
-  e.preventDefault()
-  form.querySelector('button').disabled=true
-  try{await memberRequest(Object.fromEntries(new FormData(form)))}catch{form.querySelector('small').textContent='로그인할 수 없습니다. 계정 정보를 확인해 주세요.';form.querySelector('button').disabled=false}
- }
+function applyTierControls(p){
+ const b=$('pdfSummary')
+ b.dataset.original=b.dataset.original||b.innerHTML
+ b.innerHTML=canDownload()?b.dataset.original:lockIcon+'다운로드 · PRO'
+ b.title=canDownload()?'한 페이지 PDF로 저장':'프로 이상 이용 가능'
+ const ad=$('rPaid')
+ ad.hidden=!p.premium
+ if(!p.premium&&ad.selectedIndex){ad.selectedIndex=0;ad.oninput()}
+ $('seeAds').innerHTML=p.premium?'광고 표시 영상 보기 →':lockIcon+' 협업 영상 · 스탠다드'
+ const tab=document.querySelector('button[data-section="1"]')
+ if(tab)tab.textContent='협업 브랜드'+(p.premium?' · '+paidRows(p.videos).length:'')
+}
+function upgrade(p,download=false){
+ showBox('<div class="premiumBox"><small>FINDLIST</small><h2>'+(download?'다운로드는 프로부터 이용할 수 있어요':'스탠다드부터 이용할 수 있어요')+'</h2><p>'+(download?'프로 · 프로페셔널':'협업 브랜드 · 협업 영상 · 관심층 분석 · 광고 단가 · 예산검색')+'</p><a class="link" href="/studio.html#pricing">요금제 비교 →</a></div>')
 }
 function audience(p,pane){
  const record=p.premium&&p.audience||{}
@@ -166,7 +172,7 @@ async function switchReport(p,i){
  pane.dataset.section=i
  const all=p.videos
  if(i===0)return videoList(p)
- if(i===1)return brands(p,pane)
+ if(i===1){if(!p.premium){pane.innerHTML=lockedPane(i);return}return brands(p,pane)}
  if(i===2){
   const top=byViews(all).slice(0,5)
   pane.innerHTML='<h2>조회수 상위 영상</h2>'+(top.length?reportRows(p,top):'<p>조회수 정보가 없습니다.</p>')+'<h3>영상 길이별 반응</h3>'+performance([['3분 이하',all.filter(v=>durationSec(v)&&durationSec(v)<=180)],['3분 초과',all.filter(v=>durationSec(v)>180)]])+'<small>길이가 확인된 영상만 포함합니다. 길이만으로 Shorts 여부를 판단하지 않습니다.</small>'
@@ -271,8 +277,9 @@ function attachReport(p){
  })
  plotVideos(p,'views')
  $('metricSelect').onchange=e=>plotVideos(p,e.target.value)
- $('seeAds').onclick=()=>{$('rPaid').selectedIndex=1;$('rTerm').value='';$('rLength').selectedIndex=0;$('rPaid').oninput();jump(0)}
- $('pdfSummary').onclick=()=>{buildSheet(p);window.print()}
+ $('seeAds').onclick=()=>{if(!p.premium)return upgrade(p);$('rPaid').selectedIndex=1;$('rTerm').value='';$('rLength').selectedIndex=0;$('rPaid').oninput();jump(0)}
+ applyTierControls(p)
+ $('pdfSummary').onclick=()=>{if(!canDownload())return upgrade(p,true);buildSheet(p);window.print()}
  window.addEventListener('beforeprint',()=>buildSheet(p))
 }
 function summaryHTML(p){
@@ -297,6 +304,7 @@ function summaryHTML(p){
  (p.premium? '<footer>예상 단가　'+['브랜디드','PPL','숏폼'].map((x,i)=>x+' '+feeLabel(p.fees?.[i])).join('　·　')+'</footer>':'<footer>파인리스트 · 채널 리포트</footer>')
 }
 function buildSheet(p){
+ if(!canDownload()){$('printSheet')?.remove();return}
  let sheet=$('printSheet')
  if(!sheet){sheet=document.createElement('article');sheet.id='printSheet';document.body.append(sheet)}
  sheet.innerHTML=summaryHTML(p)
@@ -328,8 +336,8 @@ async function loadReport(){
   if(!/^UC[\w-]{22}$/.test(targetId))throw Error('채널 주소를 확인해 주세요.')
   const p=await read({section:'detail',target:targetId})
   const tier=previewTier()
-  if(tier==='standard'||tier==='free'){p.premium=false;delete p.audience;delete p.fees}
-  if(tier==='pro'&&p.previewFees){
+  if(tier==='free'){p.premium=false;delete p.audience;delete p.fees}
+  if(paidTier()&&p.previewFees){
    p.premium=true
    p.fees=p.previewFees
   }
@@ -343,6 +351,8 @@ async function loadReport(){
    const mode=previewTier()
    const update=()=>{
     reportRoot.querySelector('.keyCards').outerHTML=keyCards(p)
+    switchReport(p,1)
+    applyTierControls(p)
     switchReport(p,3)
     switchReport(p,4)
     $('printSheet')?.remove()
@@ -351,11 +361,11 @@ async function loadReport(){
    delete p.fees
    delete p.audience
    update()
-   if(mode==='standard'||mode==='free')return
+   if(mode==='free')return
    try{
     const data=await read({section:'detail',target:targetId})
     if(mode!==previewTier())return
-    p.premium=!!data.premium||(mode==='pro'&&Array.isArray(data.previewFees))
+    p.premium=!!data.premium||(paidTier()&&Array.isArray(data.previewFees))
     if(p.premium){
       p.fees=data.fees||data.previewFees
       const local=stored('naver.dist.'+p.id)[0]
