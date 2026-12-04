@@ -297,3 +297,26 @@ dialog{width:min(1050px,95vw);padding:26px;box-shadow:0 16px 65px #102f3040}
 @media(max-width:1090px){#report .reportHead .yactions{display:grid;grid-template-columns:repeat(2,auto)}}
 @media(max-width:930px){#report>.keyCards{grid-template-columns:repeat(6,minmax(0,1fr))}#report .keyCards button{grid-column:span 2}#report .keyCards button:nth-child(n+4){grid-column:span 3}#report .keyCards button:last-child b{overflow-wrap:anywhere}}
 @media(max-width:520px){#report .keyCards button{padding:8px 5px}#report .keyCards small{font-size:11px}#report .keyCards i{display:none}#report .keyCards b{font-size:14px}#report .reportHead .yactions{width:100%;grid-template-columns:repeat(2,1fr)}}
+
+main>.page[hidden]{display:none!important}
+nav button.active{background:#275a51;box-shadow:inset 3px 0 #91e9c7;color:white}
+#workspace{max-width:1250px;margin:auto}
+.workTitle,.workEmpty{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+.workTitle h1{font-size:25px;letter-spacing:-.8px;margin:0}
+#workspace a{font-size:14px;color:#10664e;font-weight:600;text-decoration:none}
+#workBody{margin:20px 0;padding:24px;border-radius:16px;box-shadow:0 6px 28px #123d3505}
+#workBody h2{font-size:18px;margin:0 0 12px}
+#workBody h3{margin:26px 0 12px;font-size:16px}
+#workBody .row{flex-wrap:wrap;margin-bottom:14px}
+#workBody input:not([type=checkbox]){border:1px solid #ccdcd5;border-radius:9px;padding:12px;background:#f9fcfb;max-width:100%;font:inherit;color:inherit}
+#workBody #folderName{flex:1;min-width:150px}
+#workBody .entry{padding:14px 0;gap:9px}
+#workBody .entry .who{min-width:0;white-space:normal}
+#workBody .scroll{margin-top:20px}
+.workEmpty{padding:36px 0;color:#61716d}
+.incomeGrid{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-bottom:20px}
+.incomeGrid label{display:grid;gap:7px;margin-top:18px;font-size:14px}
+.incomeResult{background:linear-gradient(120deg,#103c36,#166450);display:flex;flex-direction:column;justify-content:center;gap:15px;border-radius:16px;color:white;padding:28px;min-width:0}
+.incomeResult strong{font-size:clamp(24px,3vw,42px);overflow-wrap:anywhere;letter-spacing:-1px}
+.incomeResult span,.incomeResult div{color:#b6ecda;font-size:14px}
+@media(max-width:780px){.incomeGrid{grid-template-columns:1fr;gap:16px}#workBody{padding:15px}.workTitle h1{font-size:21px}#workBody .entry{flex-wrap:wrap}#workBody .entry button{padding:8px 6px}}

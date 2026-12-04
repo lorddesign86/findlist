@@ -76,6 +76,17 @@ async function render(){
   const serial=++requestId
   if($('popup').open) $('popup').close()
   const [part,query]=location.hash.slice(1).split('?')
+  drawTray()
+  const work=Object.hasOwn(workPages,part)
+  $('workspace').hidden=!work
+  document.querySelector('main>.page:not(#workspace)').hidden=work
+  document.querySelectorAll('nav .active').forEach(x=>x.classList.remove('active'))
+  if(work){
+    $(workPages[part][1]).classList.add('active')
+    return workPage(part,new URLSearchParams(query),serial)
+  }
+  $('workspace').innerHTML=''
+  document.title='파인리스트 · 유튜브 크리에이터 검색'
   const section=Object.hasOwn(labels,part)?part:'home'
   const home=section==='home', library=section==='ads'
   const params=new URLSearchParams(query)
@@ -186,6 +197,7 @@ $('search').onsubmit=e=>{
 }
 $('search').onreset=()=>{extra(false);if(active.section!=='home')location.hash=active.section}
 const picks=new Map()
+try{for(const [id,name] of JSON.parse(sessionStorage.getItem('fl.compare')||'[]').slice(0,4))picks.set(id,name)}catch{}
 function stored(key){
   try{const val=JSON.parse(localStorage.getItem('fl.v1.'+key));return Array.isArray(val)?val:[]}catch{return []}
 }
@@ -210,7 +222,8 @@ function pickButton(p){
   return '<input type="checkbox" data-pick="'+escapeText(p.id)+'" data-name="'+escapeText(p.name)+'" aria-label="'+escapeText(p.name)+' 비교 선택" '+(picks.has(p.id)?'checked':'')+'>'
 }
 function drawTray(){
-  $('tray').hidden=!picks.size
+  try{sessionStorage.setItem('fl.compare',JSON.stringify([...picks]))}catch{}
+  $('tray').hidden=!picks.size||location.hash.startsWith('#calculator')||location.hash.startsWith('#compare?ids=')
   $('tray').innerHTML='<b>채널 비교 '+picks.size+' / 4</b>'+Array.from(picks,([id,name])=>'<button data-drop="'+escapeText(id)+'">'+escapeText(name)+' ×</button>').join('')+'<button id="projectPick">즐겨찾기 담기</button><button class="primary" id="compare" '+(picks.size<2?'disabled':'')+'>비교하기</button>'
   document.querySelectorAll('[data-pick]').forEach(el=>el.checked=picks.has(el.dataset.pick))
 }
@@ -222,7 +235,7 @@ function showBox(html){
   if(!$('popup').open)$('popup').showModal()
   $('popup').scrollTop=0
 }
-function bookmarks(){projects()}
+function bookmarks(){goPage('favorites')}
 function searches(){
   showBox('<h2>저장한 검색</h2><p class="hint">이 브라우저에 최근 저장한 조건 20개까지 유지됩니다.</p>'+(queries.map((q,i)=>'<div class="entry"><button data-query="'+i+'">'+escapeText(q.label)+'</button><button data-remove="'+i+'">삭제</button></div>').join('')||'검색창 아래 조건 저장을 눌러 자주 쓰는 필터를 보관하세요.'))
 }
@@ -279,24 +292,14 @@ document.addEventListener('click',async e=>{
     document.querySelectorAll('[data-star]').forEach(x=>{
       if(x.dataset.star===d.star){x.setAttribute('aria-pressed',i<0);x.textContent=i<0?'★':'☆'}
     })
-    if(b.closest('.entry')&&$('content').dataset.list==='yes')bookmarks()
-    else if(b.closest('.entry')&&$('memo'))projects()
-    else if(i<0)projects([{id:d.star,name:d.name}])
     persistList('channels',saved)
+    if(active.section==='favorites')render()
+    else if(i<0)tell('즐겨찾기에 저장했습니다.')
   }
   if(d.remove!=null){queries.splice(+d.remove,1);searches();persistList('queries',queries)}
   if(d.query!=null){$('popup').close();change({...Object.fromEntries(advancedKeys.map(k=>[k,''])),...queries[+d.query].data})}
   if(d.drop){picks.delete(d.drop);drawTray()}
-  if(b.id==='compare'){
-    showBox('채널 데이터를 불러오는 중입니다…')
-    const serial=detailId
-    try{
-      const rows=await Promise.all([...picks.keys()].map(target=>read({section:'detail',target})))
-      if(serial!==detailId)return
-      const fields=[['구독자',p=>shortCount(p.subscribers,'명')],['누적 조회수',p=>shortCount(p.views,'회')],['공개 영상',p=>shortCount(p.total,'편')],['최근 게시일',p=>date(p.videos[0]?.date)],['광고 표시 영상',p=>p.videos.filter(x=>x.paid===true).length+'편']]
-      showBox('<h2>채널 비교</h2><div class="scroll"><table><thead><tr><th>항목</th>'+rows.map(p=>'<th>'+profile(p,true)+'</th>').join('')+'</tr></thead><tbody>'+fields.map(([label,fn])=>'<tr><td>'+label+'</td>'+rows.map(p=>'<td>'+fn(p)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>')
-    }catch(err){if(serial===detailId)$('content').textContent=err.message}
-  }
+  if(b.id==='compare')reviewPicks()
 })
 
 const recentList=stored('recent'), folders=stored('folders')
@@ -318,46 +321,104 @@ function visit(p){
 function candidateList(rows,folder=-1){
   return rows.map((x,i)=>'<div class="entry">'+pickButton(x)+'<button class="who" data-channel="'+escapeText(x.id)+'">'+escapeText(x.name)+'</button>'+saveButton(x)+(folder<0?'':'<button data-unlink="'+folder+'" data-index="'+i+'">제외</button>')+'</div>').join('')
 }
-$('recent').onclick=()=>showBox('<h2>최근 본 계정</h2><p class="hint">이 브라우저에서 최근 열어 본 채널 최대 30개</p>'+(candidateList(recentList)||'채널 상세를 열면 여기에 기록됩니다.'))
-$('quickSaved').onclick=bookmarks
-$('compareNav').onclick=()=>{
- if(picks.size>=2){$('compare').click();return}
- showBox('<h2>인플루언서 비교</h2><p class="hint">관심 채널 또는 최근 본 계정에서 2~4개를 체크한 뒤 아래 비교하기를 누르세요.</p>'+candidateList([...new Map([...saved,...recentList].map(p=>[p.id,p])).values()])+'<div class="row"><button id="doCompare" class="primary">비교하기</button><a class="link" href="/#channels" id="browse">유튜브에서 선택 →</a></div>')
- $('browse').onclick=()=>$('popup').close()
- $('doCompare').onclick=()=>picks.size>=2?$('compare').click():tell('채널을 2개 이상 선택해 주세요.')
+const workPages={favorites:['즐겨찾기','saved'],recent:['최근 본 계정','recent'],compare:['인플루언서 비교','compareNav'],calculator:['유튜브 수익 계산기','calc']}
+function goPage(hash){
+ if($('report')){location.href='/#'+hash;return}
+ if(location.hash==='#'+hash)render()
+ else location.hash=hash
 }
-$('calc').onclick=()=>{
- showBox('<h2>유튜브 수익 계산기</h2><p class="hint">입력한 월 조회수와 1,000회당 수익으로 계산한 가정값입니다.</p><div class="row"><label>월 조회수 <input id="monthly" type="number" min="0" value="100000"></label><label>1,000회당 수익(원) <input id="rpm" type="number" min="0" value="2000"></label></div><h2 id="estimate"></h2>')
- const update=()=>$('estimate').textContent='예상 월 수익 '+num(Math.round(Math.max(0,+$('monthly').value)*Math.max(0,+$('rpm').value)/1000))+'원'
+function pageBody(html){
+ $('workBody').innerHTML=html
+}
+function workPage(part,params,serial){
+ active={section:part}
+ document.body.classList.remove('home','library')
+ const name=workPages[part][0]
+ document.title=name+' | 파인리스트'
+ $('crumb').textContent='파인리스트　/　'+name
+ $('workspace').innerHTML='<div class="workTitle"><h1>'+name+'</h1><a href="#channels">유튜브 검색 ↗</a></div><section class="panel" id="workBody"></section>'
+ window.scrollTo(0,0)
+ if(part==='favorites'){
+  const i=folders.findIndex(f=>f.name===params.get('folder'))
+  if(i>=0)return folderPage(i)
+  return projects(params.has('add')?getPending():[])
+ }
+ if(part==='recent')return pageBody('<h2>최근 열람 순 · '+recentList.length+'개</h2>'+(candidateList(recentList)||emptyWork('최근 본 채널이 없습니다.')))
+ if(part==='calculator')return revenuePage()
+ if(params.has('ids'))return comparePage(params.get('ids'),serial)
+ const rows=[...new Map([...Array.from(picks,([id,name])=>({id,name})),...saved,...recentList].map(p=>[p.id,p])).values()]
+ pageBody('<div class="row"><h2>비교할 채널 선택</h2><small>2~4개</small></div>'+(candidateList(rows)||emptyWork('유튜브 검색에서 채널을 선택해 주세요.')))
+}
+function emptyWork(msg){return '<div class="workEmpty">'+msg+'<a href="#channels">채널 찾기 →</a></div>'}
+function revenuePage(){
+ pageBody('<div class="incomeGrid"><div><h2>예상 수익 계산</h2><label>월 조회수<input id="monthly" type="number" min="0" max="1000000000000" value="100000"></label><label>조회수 1,000회당 수익 (원)<input id="rpm" type="number" min="0" max="10000000" value="2000"></label></div><div class="incomeResult"><span>예상 월 수익</span><strong id="estimate" aria-live="polite"></strong><div id="annual"></div></div></div><p class="hint">입력한 조회수와 수익이 매월 같다고 가정한 추정치입니다.</p>')
+ const update=()=>{
+  const inputs=[$('monthly'),$('rpm')]
+  const valid=inputs.every(x=>x.value!==''&&x.validity.valid)
+  const value=+$('monthly').value*+$('rpm').value/1000
+  $('estimate').textContent=valid?num(Math.round(value))+'원':'입력값 확인'
+  $('annual').textContent=valid?'연간 환산　'+num(Math.round(value*12))+'원':''
+  if(valid)try{sessionStorage.setItem('fl.income',JSON.stringify(inputs.map(x=>x.value)))}catch{}
+ }
+ try{const data=JSON.parse(sessionStorage.getItem('fl.income'));if(data){$('monthly').value=data[0];$('rpm').value=data[1]}}catch{}
  $('monthly').oninput=$('rpm').oninput=update
  update()
 }
+function reviewPicks(){
+ if(picks.size<2)return tell('채널을 2개 이상 선택해 주세요.')
+ goPage('compare?ids='+[...picks.keys()].join(','))
+}
+async function comparePage(raw,serial){
+ const ids=[...new Set(raw.split(','))].filter(id=>/^UC[\w-]{22}$/.test(id)).slice(0,4)
+ const back='<a href="#compare">← 채널 다시 선택</a>'
+ if(ids.length<2)return pageBody(back)
+ pageBody('채널 비교표를 불러오는 중입니다…')
+ try{
+  const rows=await Promise.all(ids.map(target=>read({section:'detail',target})))
+  if(serial!==requestId)return
+  const fields=[['구독자',p=>shortCount(p.subscribers,'명')],['누적 조회수',p=>shortCount(p.views,'회')],['공개 영상',p=>shortCount(p.total,'편')],['최근 게시일',p=>date(p.videos[0]?.date)],['광고 표시 영상',p=>p.videos.filter(x=>x.paid===true).length+'편'],['협업 추천점수',p=>p.ratings?.[0]?.[0]?.value||'—']]
+  pageBody(back+'<div class="scroll"><table><thead><tr><th>항목</th>'+rows.map(p=>'<th>'+profile(p,true)+'</th>').join('')+'</tr></thead><tbody>'+fields.map(([label,fn])=>'<tr><td>'+label+'</td>'+rows.map(p=>'<td>'+escapeText(fn(p))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>')
+ }catch(err){if(serial===requestId)pageBody(back+'<p>'+escapeText(err.message)+'</p><button id="retry">다시 시도</button>')}
+}
+function getPending(){try{return JSON.parse(sessionStorage.getItem('fl.add'))||[]}catch{return []}}
+function chooseFolder(rows){
+ try{sessionStorage.setItem('fl.add',JSON.stringify(rows))}catch{return tell('폴더 선택을 위해 브라우저 저장을 허용해 주세요.')}
+ goPage('favorites?add=1')
+}
+function openFolder(i){
+ const f=folders[i]
+ for(const x of pending)if(!f.rows.some(y=>y.id===x.id))f.rows.push(x)
+ pending=[]
+ persistList('folders',folders)
+ syncFavorites()
+ goPage('favorites?folder='+encodeURIComponent(f.name))
+}
+$('recent').onclick=()=>goPage('recent')
+$('quickSaved').onclick=bookmarks
+$('compareNav').onclick=()=>goPage('compare')
+$('calc').onclick=()=>goPage('calculator')
 $('guide').onclick=()=>showBox('<h2>이용 가이드</h2><p class="hint">유튜브 검색에서 분야와 구독자 조건을 선택하고 검색하세요.</p><p>① 썸네일을 누르면 영상별 실적을 확인할 수 있습니다.<br>② 채널 앞의 체크박스로 최대 4개를 비교하세요.<br>③ 폴더에 담아 캠페인별 후보와 메모를 관리하세요.</p>')
 $('faq').onclick=()=>showBox('<h2>자주 묻는 질문</h2><h3>광고 표시는 무엇인가요?</h3><p>수집한 영상 중 유료 광고 표시가 확인된 건입니다. 채널 전체 협업 수와 다를 수 있습니다.</p><h3>저장한 정보는 어디에 있나요?</h3><p>즐겨찾기와 검색 조건은 현재 브라우저에 저장됩니다. 사이트 데이터를 삭제하면 함께 지워집니다.</p><h3>어떤 매체를 검색할 수 있나요?</h3><p>유튜브는 수집한 채널을 검색합니다. 예시 표시가 붙은 매체와 요금제는 체험용입니다.</p>')
 let pending=[]
 function projects(rows=[]){
  pending=rows
- showBox('<h2>'+(rows.length?'즐겨찾기 폴더 선택':'즐겨찾기')+'</h2><p class="hint">'+(rows.length?rows.length===1&&saved.some(x=>x.id===rows[0].id)?'즐겨찾기에 저장했습니다. 폴더를 선택하거나 창을 닫으세요.':rows.length+'개 채널을 담을 폴더를 선택하세요.':'이 브라우저에 캠페인별 후보와 메모를 저장합니다.')+'</p><form class="row" id="createFolder"><input id="folderName" placeholder="폴더 이름" maxlength="50" required><button class="primary">새 폴더'+(rows.length?'에 담기':' 만들기')+'</button></form>'+folders.map((f,i)=>'<div class="entry"><button data-folder="'+i+'">'+escapeText(f.name)+'</button><small>'+f.rows.length+'개 채널</small><button data-folder="'+i+'">'+(rows.length?'담기':'열기')+'</button></div>').join(''))
+ pageBody('<h2>'+(rows.length?'폴더 선택':'폴더 관리')+'</h2><p class="hint">'+(rows.length?rows.length===1&&saved.some(x=>x.id===rows[0].id)?'채널을 담을 폴더를 선택하세요.':rows.length+'개 채널을 담을 폴더를 선택하세요.':'이 브라우저에 캠페인별 후보와 메모를 저장합니다.')+'</p><form class="row" id="createFolder"><input id="folderName" placeholder="폴더 이름" maxlength="50" required><button class="primary">새 폴더'+(rows.length?'에 담기':' 만들기')+'</button></form>'+folders.map((f,i)=>'<div class="entry"><button data-folder="'+i+'">'+escapeText(f.name)+'</button><small>'+f.rows.length+'개 채널</small><button data-folder="'+i+'">'+(rows.length?'담기':'열기')+'</button></div>').join(''))
  if(!rows.length){
-  $('content').dataset.list='yes'
-  $('content').insertAdjacentHTML('beforeend','<h3>전체 즐겨찾기 · '+saved.length+'</h3>'+saved.map(x=>'<div class="entry"><button class="who" data-channel="'+escapeText(x.id)+'">'+escapeText(x.name)+'</button><button data-collect="'+escapeText(x.id)+'" data-name="'+escapeText(x.name)+'">폴더 지정</button>'+saveButton(x)+'</div>').join(''))
+  $('workBody').insertAdjacentHTML('beforeend','<h3>전체 즐겨찾기 · '+saved.length+'</h3>'+saved.map(x=>'<div class="entry">'+pickButton(x)+'<button class="who" data-channel="'+escapeText(x.id)+'">'+escapeText(x.name)+'</button><button data-collect="'+escapeText(x.id)+'" data-name="'+escapeText(x.name)+'">폴더 지정</button>'+saveButton(x)+'</div>').join(''))
  }
  $('createFolder').onsubmit=e=>{
    e.preventDefault()
    const name=$('folderName').value.trim()
    if(!name||folders.some(f=>f.name===name))return tell('다른 폴더 이름을 입력하세요.')
    folders.unshift({name,rows:[],note:''})
-   folderPage(0)
+   openFolder(0)
  }
 }
 function folderPage(i){
  const f=folders[i]
- for(const x of pending)if(!f.rows.some(y=>y.id===x.id))f.rows.push(x)
  pending=[]
- persistList('folders',folders)
- syncFavorites()
- showBox('<button id="allFolders">← 폴더 목록</button><h2 class="folderTitle">'+escapeText(f.name)+'</h2><textarea id="memo" maxlength="3000" placeholder="캠페인 일정, 예산, 협의 사항을 기록하세요.">'+escapeText(f.note)+'</textarea><div class="row"><b>후보 '+f.rows.length+'명</b><button id="saveMemo" class="right">메모 저장</button><button id="groupCompare">선택 비교</button></div>'+(candidateList(f.rows,i)||'검색 결과에서 채널을 선택하고 폴더에 담으세요.'))
- $('allFolders').onclick=()=>projects()
+ pageBody('<button id="allFolders">← 폴더 목록</button><h2 class="folderTitle">'+escapeText(f.name)+'</h2><textarea id="memo" maxlength="3000" placeholder="캠페인 일정, 예산, 협의 사항을 기록하세요.">'+escapeText(f.note)+'</textarea><div class="row"><b>후보 '+f.rows.length+'명</b><button id="saveMemo" class="right">메모 저장</button><button id="groupCompare">선택 비교</button></div>'+(candidateList(f.rows,i)||'검색 결과에서 채널을 선택하고 폴더에 담으세요.'))
+ $('allFolders').onclick=bookmarks
  $('memo').oninput=()=>{f.note=$('memo').value;persistList('folders',folders)}
  $('saveMemo').onclick=()=>{tell('메모를 저장했습니다.');$('memo').oninput()}
  $('groupCompare').onclick=()=>picks.size>=2?$('compare').click():tell('채널을 2개 이상 선택해 주세요.')
@@ -368,15 +429,16 @@ document.addEventListener('click',e=>{
  if(!b)return
  const d=b.dataset
  if(d.clear)change({[d.clear]:'',page:1})
- if(d.folder!=null)folderPage(+d.folder)
+ if(d.folder!=null)openFolder(+d.folder)
  if(d.unlink!=null){folders[+d.unlink].rows.splice(+d.index,1);folderPage(+d.unlink)}
- if(b.id==='projectPick')projects([...picks].map(([id,name])=>({id,name})))
- if(d.collect)projects([{id:d.collect,name:d.name}])
+ if(b.id==='projectPick')chooseFolder([...picks].map(([id,name])=>({id,name})))
+ if(d.collect)chooseFolder([{id:d.collect,name:d.name}])
 })
 function reportRows(p,items){
  return '<div class="scroll"><table><thead><tr><th>영상</th><th>게시일</th><th>조회수</th><th>좋아요</th><th>댓글</th><th>광고 표시</th></tr></thead><tbody>'+items.map(v=>'<tr><td><button class="videoRow" data-channel="'+escapeText(p.id)+'" data-video="'+escapeText(v.id)+'"><img loading="lazy" alt="" src="'+image(v.image)+'"><span>'+escapeText(v.name)+'</span></button></td><td>'+date(v.date)+'</td><td>'+shortCount(v.views,'회')+'</td><td>'+shortCount(v.likes,'개')+'</td><td>'+shortCount(v.comments,'개')+'</td><td>'+(v.paid===true?'표시됨':v.paid===false?'표시 없음':'미확인')+'</td></tr>').join('')+'</tbody></table></div>'
 }
 
+drawTray()
 if(!$('report')){
   window.onhashchange=render
   render()
