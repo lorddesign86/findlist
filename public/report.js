@@ -276,7 +276,6 @@ function attachReport(p){
  window.addEventListener('beforeprint',()=>buildSheet(p))
 }
 function summaryHTML(p){
- if(p.demo)p={...p,premium:false,fees:null,audience:null}
  const all=p.videos,ads=paidRows(all),plain=all.filter(v=>v.paid===false)
  const recent=all.slice(0,20).reverse(), peak=Math.max(1,...recent.map(v=>v.views||0))
  const record=p.premium&&p.audience||{}
@@ -330,18 +329,16 @@ async function loadReport(){
   const p=await read({section:'detail',target:targetId})
   const tier=previewTier()
   if(tier==='standard'||tier==='free'){p.premium=false;delete p.audience;delete p.fees}
-  if(tier==='pro'&&!p.premium){
+  if(tier==='pro'&&p.previewFees){
    p.premium=true
-   p.demo=true
-   p.fees=[[1000000,2500000],[500000,1250000],[300000,750000]]
-   p.audience={mobile:[[42,58],[1,7,13,17,35,19,8]]}
+   p.fees=p.previewFees
+  }
+  if(p.premium){
+   const local=stored('naver.dist.'+p.id)[0]
+   if(local&&(!p.audience||(local.day||'')>=(p.audience.day||'')))p.audience=local
   }
   visit(p)
   paintReport(p)
-  if(p.demo){
-   for(const id of ['tab-3','tab-4'])$(id).insertAdjacentHTML('afterbegin','<p class="demoMark">미리보기 예시 · 실제 채널 데이터와 무관합니다.</p>')
-   reportRoot.querySelector('.keyCards').insertAdjacentHTML('beforebegin','<p class="demoMark">프로 미리보기 · 관심 연령과 광고 단가는 예시입니다.</p>')
-  }
  }catch(e){reportRoot.innerHTML='<a href="/#channels">← 유튜브 검색</a><p class="panel">'+esc(e.message)+'</p><button id="retryReport">다시 시도</button>';$('retryReport').onclick=loadReport}
 }
 loadReport()

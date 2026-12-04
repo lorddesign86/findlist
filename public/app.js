@@ -44,7 +44,7 @@ function ads(rows){
 let active, requestId=0, currentDetail, detailId=0
 async function read(params){
   if(location.protocol==='file:') throw new Error('실시간 조회는 Vercel에 배포된 주소에서 사용할 수 있습니다.')
-  const response=await fetch('/api/findlist?'+new URLSearchParams({...params,preview:previewTier()}))
+  const response=await fetch('/api/findlist?'+new URLSearchParams({...params,preview:previewTier()}),{cache:'no-store'})
   const result=await response.json()
   if(!response.ok) throw new Error(result.error || '조회에 실패했습니다.')
   return result
@@ -79,7 +79,7 @@ function previewButtons(){
  const bar=document.createElement('div')
  bar.className='tierSwitch'
  bar.setAttribute('aria-label','회원 화면 미리보기');bar.title='선택한 등급을 다시 누르면 비회원으로 돌아갑니다.'
- bar.innerHTML='<small>'+(previewTier()?'미리보기':'비회원')+'</small>'+[['free','무료'],['standard','스탠다드'],['pro','프로']].map(([id,name])=>'<button data-tier="'+id+'" aria-pressed="'+(previewTier()===id)+'">'+name+'</button>').join('')
+ bar.innerHTML='<small>'+(previewTier()?'실데이터':'비회원')+'</small>'+[['free','무료'],['standard','스탠다드'],['pro','프로']].map(([id,name])=>'<button data-tier="'+id+'" aria-pressed="'+(previewTier()===id)+'">'+name+'</button>').join('')
  bar.onclick=e=>{
   const tier=e.target.dataset.tier
   if(!tier)return
@@ -477,6 +477,15 @@ function reportRows(p,items){
  return '<div class="scroll"><table><thead><tr><th>영상</th><th>게시일</th><th>조회수</th><th>좋아요</th><th>댓글</th><th>광고 표시</th></tr></thead><tbody>'+items.map(v=>'<tr><td><button class="videoRow" data-channel="'+escapeText(p.id)+'" data-video="'+escapeText(v.id)+'"><img loading="lazy" alt="" src="'+image(v.image)+'"><span>'+escapeText(v.name)+'</span></button></td><td>'+date(v.date)+'</td><td>'+shortCount(v.views,'회')+'</td><td>'+shortCount(v.likes,'개')+'</td><td>'+shortCount(v.comments,'개')+'</td><td>'+(v.paid===true?'표시됨':v.paid===false?'표시 없음':'미확인')+'</td></tr>').join('')+'</tbody></table></div>'
 }
 
+const launch=new URLSearchParams(location.hash.split('?')[1]||'').get('mode')
+if(['free','standard','pro'].includes(launch)){
+ try{
+  sessionStorage.setItem('fl.preview',launch)
+  const [section,query]=location.hash.split('?'),params=new URLSearchParams(query)
+  params.delete('mode')
+  history.replaceState(null,'',section+(params.size?'?'+params:''))
+ }catch{}
+}
 drawTray()
 previewButtons()
 if(!$('report')){

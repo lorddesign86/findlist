@@ -74,6 +74,8 @@ module.exports = async function handler(req, res) {
     if (!result) return res.status(404).json({error:'채널 데이터를 찾을 수 없습니다.'})
     if(section==='detail'&&Array.isArray(result.videos)){
       result.ratings=[0,1,2].map(mode=>scoreData(result,mode))
+      delete result.previewFees
+      if(preview==='pro'&&!access.premium)result.previewFees=estimateFees(result)
       delete result.fees
       delete result.audience
       result.premium=access.premium
