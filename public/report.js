@@ -55,13 +55,6 @@ function videoList(p){
  for(const id of ['rTerm','rLength','rPaid','rSort'])$(id).oninput=()=>{expanded=false;refresh()}
  refresh()
 }
-function downloadReport(p){
- const safe=v=>{const s=String(v??'');return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"'}
- const data=[['채널','영상','게시일','조회수','좋아요','댓글','광고 표시'],...p.videos.map(v=>[p.name,v.name,date(v.date),v.views,v.likes,v.comments,v.paid==null?'미확인':v.paid?'표시됨':'표시 없음'])]
- const link=document.createElement('a')
- link.href=URL.createObjectURL(new Blob(['\ufeff'+data.map(r=>r.map(safe).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
- link.download='findlist-'+p.id+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
-}
 function proposal(p){
  const ok=/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(p.email||'')
  showBox('<h2>광고 제안 초안</h2><p class="hint">'+(ok?esc(p.email):'등록된 공개 문의 메일이 없습니다. 초안을 복사해 사용할 수 있어요.')+'</p><textarea id="memo" rows="8" aria-label="제안 내용"></textarea><div class="row"><button id="copyDraft">초안 복사</button>'+(ok?'<button id="openMail" class="primary">메일 앱에서 열기</button>':'')+'</div>')
@@ -135,7 +128,7 @@ async function switchReport(p,i){
  }
  if(i===3)return audience(p,pane)
  if(i===4)return quotes(p,pane)
- if(i===5)pane.innerHTML='<h2>채널 누적 실적</h2>'+stats([['구독자',shortCount(p.subscribers,'명')],['공개 영상',shortCount(p.total,'편')],['누적 조회수',shortCount(p.views,'회')],['채널 개설일',date(p.created)]])+'<h3>구독자 성장 추이</h3><p>현재 조회할 수 있는 구독자 수는 '+date(p.updated)+' 수집분 한 시점뿐입니다. 12주 추이를 표시하려면 이전 기록이 필요합니다.</p>'+analysisPanel(p).split('<div class="row">')[0]
+ if(i===5)pane.innerHTML='<h2>채널 누적 실적</h2>'+stats([['구독자',shortCount(p.subscribers,'명')],['공개 영상',shortCount(p.total,'편')],['누적 조회수',shortCount(p.views,'회')],['채널 개설일',date(p.created)]])+'<h3>구독자 성장 추이</h3><p>구독자 기록이 더 쌓이면 주별 변화를 확인할 수 있습니다.</p>'+analysisPanel(p).split('<div class="row">')[0]
  if(i===6){
   const category=p.categories?.[0]
   if(!category||category==='분류 보류'){pane.innerHTML='채널 분야가 확정되면 같은 분야의 후보를 표시합니다.';return}
@@ -195,7 +188,7 @@ function scorePanel(p,mode=0){
  const check=weak&&weak[1]<50?weak[5]:ads<3||plain<3?'광고 성과 비교에 필요한 표본을 확인하세요.':'영상 길이별로 점수를 비교해 보세요.'
  return '<div class="flSample">최근 90일 · 조회수 공개 '+n+'편　 /　광고 표시 '+ads+'편 · 표시 없음 '+plain+'편 · 조회 일관성 '+(items[4][1]==null?'—':items[4][1]+'점')+'</div><div class="flGauges">'+gauges+'</div>'+
  (rated.length?'<div class="flTips"><div><b>강점</b>'+good+'</div><div><b>검토 포인트</b>'+check+'</div></div>':'<p>선택한 조건에서 점수를 계산할 자료가 부족합니다.</p>')+
- '<details><summary>점수 산정 기준 보기</summary>'+items.map(a=>'<p><b>'+a[0]+'</b>　'+a[3]+'</p>').join('')+'<p>수집일 기준 최근 90일에 게시된 수집 영상의 누적 수치를 사용합니다. 각 비율에 100을 곱해 반올림하며 최대 100점입니다. 좋아요율 5%와 댓글률 0.5%는 파인리스트의 초기 설정값입니다. 75점 이상 중 최고점과 50점 미만 중 최저점을 우선 안내합니다. 업계 순위나 매출 예측을 의미하지 않으며 게시 후 경과일에 따라 달라질 수 있습니다.</p></details>'
+ '<details><summary>점수 산정 기준 보기</summary>'+items.map(a=>'<p><b>'+a[0]+'</b>　'+a[3]+'</p>').join('')+'<p>최근 90일에 게시된 수집 영상의 누적 수치를 사용합니다. 각 비율에 100을 곱해 반올림하며 최대 100점입니다. 좋아요율 5%와 댓글률 0.5%는 파인리스트의 초기 설정값입니다. 75점 이상 중 최고점과 50점 미만 중 최저점을 우선 안내합니다. 업계 순위나 매출 예측을 의미하지 않으며 게시 후 경과일에 따라 달라질 수 있습니다.</p></details>'
 }
 function scoreSummary(p){
  return scoreData(p).items.slice(0,4).map(([label,x,c],i)=>label+' '+(x==null?'—':i?c:x+'점')).join('　 ·　')
@@ -225,7 +218,7 @@ function plotVideos(p,key){
  const known=items.filter(x=>x[key]!=null)
  if(!known.length){plot.innerHTML='<p class="hint">공개된 지표가 없습니다.</p>';return}
  const peak=Math.max(...known.map(x=>Number(x[key]))),unit=key==='views'?'회':'개'
- const label=v=>date(v.date)+' · '+(v[key]==null?'미공개':num(v[key])+unit)+(v.paid===true?' · 광고 표시':'')
+ const label=v=>date(v.date)+' · '+(v[key]==null?'미공개':shortCount(v[key],unit))+(v.paid===true?' · 광고 표시':'')
  const best=known.find(v=>Number(v[key])===peak)
  plot.innerHTML='<div class="plotLegend"><small>최근 '+items.length+'편 · 게시일순</small><small>최고 '+shortCount(peak,unit)+'</small><small>평균 '+average(items,key)+'</small></div><div class="plotBars">'+items.map((v,i)=>'<button data-index="'+i+'" data-channel="'+esc(p.id)+'" data-video="'+esc(v.id)+'" aria-label="'+esc(v.name)+' '+esc(label(v))+'"><i style="height:'+(v[key]>0?Math.max(2,v[key]/peak*100):0)+'%" class="'+(v===best?'peak':'')+'"></i></button>').join('')+'</div><div class="plotLegend"><small>'+date(items[0].date)+'</small><small>'+date(items.at(-1).date)+'</small></div><div id="plotInfo"></div>'
  const show=v=>{$('plotInfo').textContent=label(v)+'　'+(v.name||'')}
@@ -272,7 +265,7 @@ function summaryHTML(p){
  const ranked=byViews(all),adTop=byViews(ads)[0]
  const picks=adTop?[adTop,...ranked.filter(v=>v.id!==adTop.id).slice(0,2)]:ranked.slice(0,3)
  const share=all.length?Math.round(ads.length*1000/all.length)/10+'%':'—'
- return '<div class="paperTitle"><b>◩ findlist</b><span>YOUTUBE　 /　 채널 협업 리포트　 ·　 '+date(p.updated)+' 기준</span></div>'+
+ return '<div class="paperTitle"><b>◩ findlist</b><span>YOUTUBE　 /　 채널 협업 리포트</span></div>'+
  '<div class="paperProfile"><div><h1>'+esc(p.name)+'</h1><small>'+esc(p.handle||'')+'　·　'+categories(p)+'　·　최근 게시 '+date(all[0]?.date)+'</small></div><b>'+(p.email?'공개 문의 메일 있음':'공개 문의 메일 미등록')+'</b></div>'+
  stats([['구독자',shortCount(p.subscribers,'명')],['영상 평균 조회수',average(all,'views')],['90일 내 수집 영상',period(p,90).length+'편'],['광고 표시 비중',share]])+
  benchmark(p,true)+'<h2>광고 표시 여부별 성과</h2>'+performance([['수집 영상 전체',all],['광고 표시',ads],['표시 없음',plain]])+
@@ -290,13 +283,15 @@ function buildSheet(p){
 function paintReport(p){
  const rows=p.videos, last=period(p,90), paid=paidRows(rows), best=byViews(rows)[0]
  document.title=p.name+' · 채널 리포트 | 파인리스트'
+ const sortedViews=byViews(rows),half=Math.floor(sortedViews.length/2)
+ const medianViews=sortedViews.length?(Number(sortedViews[half].views)+Number(sortedViews[(sortedViews.length-1)>>1].views))/2:null
  const back='<a class="link" href="/#channels" id="returnList">← 목록으로</a>'
- reportRoot.innerHTML='<div class="reportTop">'+back+'<small>YouTube　·　'+date(p.updated)+' 수집</small></div>'+
- '<section class="reportHead"><div>'+profile(p)+'<p>개설 '+date(p.created)+'　·　최근 게시 '+date(rows[0]?.date)+'</p></div><div class="yactions">'+saveButton(p)+collect(p)+'<button id="pdfSummary" class="primary">한 장 요약 PDF</button><button id="download">영상 CSV</button><button class="primary" id="proposal">광고 제안</button></div></section>'+
- stats([['구독자',shortCount(p.subscribers,'명')],['영상 평균 조회수',average(rows,'views')],['누적 조회수',shortCount(p.views,'회')],['공개 영상',shortCount(p.total,'편')],['광고 표시 / 수집 영상',paid.length+' / '+rows.length]])+
+ reportRoot.innerHTML='<div class="reportTop">'+back+'</div>'+
+ '<section class="reportHead"><div>'+profile(p)+'<p>개설 '+date(p.created)+'　·　최근 게시 '+date(rows[0]?.date)+'</p></div><div class="yactions">'+saveButton(p)+collect(p)+'<button id="pdfSummary" title="한 페이지 PDF로 저장"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>다운로드</button><button class="primary" id="proposal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3"/></svg>광고 제안</button></div></section>'+
+ stats([['구독자',shortCount(p.subscribers,'명')],['영상 평균 조회수',average(rows,'views')],['조회수 중앙값',shortCount(medianViews,'회')],['누적 조회수',shortCount(p.views,'회')],['공개 영상',shortCount(p.total,'편')],['광고 표시 영상',paid.length+' / '+rows.length+'편']])+
  '<section class="panel flScores"><div class="dashTitle"><h2>협업 추천 분석</h2><select id="flMode" aria-label="추천 분석 영상 길이"><option>전체 영상</option><option>3분 이하</option><option>3분 초과</option></select></div><div id="flBody">'+scorePanel(p)+'</div></section>'+
  benchmark(p)+overview(p)+
- '<div class="reportGrid"><section class="panel"><h2>최근 90일 업로드 성과</h2><p class="hint">수집일 기준 · 기간 내 수집 영상 '+last.length+'편</p>'+performance([['전체',last],['광고 표시',paidRows(last)],['표시 없음',last.filter(v=>v.paid===false)]])+'</section>'+
+ '<div class="reportGrid"><section class="panel"><h2>최근 90일 업로드 성과</h2><p class="hint">분석 영상 '+last.length+'편</p>'+performance([['전체',last],['광고 표시',paidRows(last)],['표시 없음',last.filter(v=>v.paid===false)]])+'</section>'+
  '<section class="panel"><h2>채널 진단</h2><p class="hint">최근 수집 영상 '+rows.length+'편 기준</p>'+matrix(['항목','확인값'],[['최근 30일 게시',period(p,30).length+'편'],['평균 좋아요',average(rows,'likes')],['평균 댓글',average(rows,'comments')],['공개 문의 메일',p.email?'등록됨':'미등록']])+'</section></div>'+
  '<div class="reportGrid"><section class="insight"><b>주목할 영상</b>'+(best?'<button data-channel="'+esc(p.id)+'" data-video="'+esc(best.id)+'">'+esc(best.name)+' · 조회 '+shortCount(best.views,'회')+' ↗</button>':'조회수 정보 없음')+'</section><section class="insight"><b>검토할 점</b>'+(Number(p.total)>rows.length?'공개 영상 '+shortCount(p.total)+'편 중 최근 '+rows.length+'편을 분석했습니다. ':'')+'광고 표시는 확인된 영상만 집계하며, 실제 협업 건수와 다를 수 있습니다.</section></div>'+
  '<div class="reportTabs">'+sections.map((name,i)=>'<button data-section="'+i+'">'+name+(i===1?' · '+paid.length:'')+'</button>').join('')+'</div>'+sections.map((name,i)=>'<section class="panel reportPane" aria-label="'+name+'" id="tab-'+i+'"></section>').join('')+'<small>평균은 해당 지표가 공개된 수집 영상 기준입니다. 값이 없으면 — 로 표시합니다.</small>'
@@ -307,7 +302,6 @@ function paintReport(p){
   }
  }catch{}
  $('proposal').onclick=()=>proposal(p)
- $('download').onclick=()=>downloadReport(p)
  $('flMode').onchange=e=>{$('flBody').innerHTML=scorePanel(p,e.target.selectedIndex)}
  attachReport(p)
 }
