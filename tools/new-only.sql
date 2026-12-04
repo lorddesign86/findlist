@@ -12,7 +12,7 @@ begin
   return jsonb_build_object('skipped',true,'channel_id',cid);
  end if;
  return public.findlist_yt_import_v3(payload);
-end $$;
+end; $$;
 revoke all on function public.findlist_existing_v33(), public.findlist_add_v33(jsonb) from public,anon,authenticated;
 grant execute on function public.findlist_existing_v33(), public.findlist_add_v33(jsonb) to service_role;
 notify pgrst, 'reload schema';
