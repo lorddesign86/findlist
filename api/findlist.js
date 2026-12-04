@@ -74,6 +74,8 @@ module.exports = async function handler(req, res) {
     const result = await response.json()
     if (!result) return res.status(404).json({error:'채널 데이터를 찾을 수 없습니다.'})
     if(section==='detail'&&Array.isArray(result.videos)){
+      result.insights=[0,1,2].map(m=>insights(result,m))
+      if(!full)result.insights.forEach(x=>delete x.pressure)
       result.ratings=[0,1,2].map(mode=>scoreData(result,mode))
       delete result.previewFees
       if(preview&&full&&!access.premium)result.previewFees=estimateFees(result)
@@ -133,7 +135,7 @@ function scoreData(p,mode=0){
  const pts=x=>Math.min(100,Math.round(x*100))
  const enough=rows.length>=5
  const reach=enough&&valid(p.subscribers)&&p.subscribers>0?med/p.subscribers:null
- const steady=enough&&hi>0?lo/hi:null
+ const steady=p.insights[mode].stability==null?null:p.insights[mode].stability/100
  const rates=k=>rows.filter(v=>v.views>0&&valid(v[k])).map(v=>+v[k]/v.views)
  const likes=rates('likes'),comments=rates('comments')
  const like=likes.length>=5?quant(likes):null,comment=comments.length>=5?quant(comments):null
@@ -144,16 +146,48 @@ function scoreData(p,mode=0){
  })
 }
 
-function estimateFees(p){
- const rows=period(p,90).filter(v=>Date.parse(p.updated)-Date.parse(v.date)>=7*86400000&&v.views!=null&&Number.isFinite(+v.views)&&+v.views>=0)
- const typical=group=>{
-  const ad=group.filter(v=>v.paid===true)
-  const a=(ad.length>=5?ad:group).map(v=>+v.views).sort((a,b)=>a-b)
-  if(a.length<5)return null
-  return (a[(a.length-1)>>1]+a[a.length>>1])/2
+function quantile(values,q=.5){
+ if(!values.length)return null
+ const a=values.slice().sort((a,b)=>a-b),i=(a.length-1)*q,j=Math.floor(i)
+ return a[j]+(a[Math.ceil(i)]-a[j])*(i-j)
+}
+function insights(p,mode){
+ const day=86400000,age=v=>(Date.parse(p.updated)-Date.parse(v.date))/day
+ const format=v=>durationSec(v)>180?2:durationSec(v)>0?1:0
+ const recent=period(p,90).filter(v=>!mode||format(v)===mode).sort((a,b)=>age(a)-age(b))
+ const valid=recent.filter(v=>age(v)>=7&&v.views!=null&&v.views!==''&&Number.isFinite(+v.views)&&+v.views>=0)
+ const values=valid.map(v=>+v.views),low=quantile(values,.25),high=quantile(values,.75)
+ const plain=valid.filter(v=>v.paid===false&&v.views>0)
+ const ratios=[]
+ for(const ad of valid.filter(v=>v.paid===true&&format(v))){
+  const gap=v=>Math.abs(age(v)-age(ad))
+  const matches=plain.filter(v=>format(v)===format(ad)&&gap(v)<=Math.min(21,age(ad)*.5)).sort((a,b)=>gap(a)-gap(b)).slice(0,5)
+  if(matches.length>=3)ratios.push(+ad.views/quantile(matches.map(v=>+v.views)))
  }
- const long=typical(rows.filter(v=>durationSec(v)>180))
- const short=typical(rows.filter(v=>durationSec(v)>0&&durationSec(v)<=180))
+ const known=recent.filter(v=>typeof v.paid==='boolean'),ads=known.filter(v=>v.paid)
+ const intervals=ads.slice(1).map((v,i)=>age(v)-age(ads[i]))
+ let streak=0
+ for(const v of recent){if(v.paid!==true)break;streak++}
+ const share=known.length?Math.round(100*ads.length/known.length):null
+ const score=values.length>=5&&high>0?Math.round(100*low/high):null
+ return {count:recent.length,stability:score,low:score==null?null:low,high:score==null?null:high,
+ retention:ratios.length>=3?Math.round(100*quantile(ratios)):null,
+ pressure:{share,level:known.length<5||known.length<recent.length*.7?null:share>=40?'높음':share>=20?'보통':'낮음',streak:recent.length&&typeof recent[0].paid==='boolean'?streak:null,
+ gap:intervals.length?Math.round(quantile(intervals)*10)/10:null,last:ads.length?Math.floor(age(ads[0])):null}}
+}
+function estimateFees(p){
+ const rows=period(p,90).filter(v=>Date.parse(p.updated)-Date.parse(v.date)>=7*86400000&&v.views!=null&&v.views!==''&&Number.isFinite(+v.views)&&+v.views>=0)
+ function typical(group,mode){
+  if(group.length<5)return null
+  const ads=group.filter(v=>v.paid===true),plain=group.filter(v=>v.paid===false)
+  const mid=a=>quantile(a.map(v=>+v.views))
+  if(ads.length>=5)return mid(ads)
+  const retention=p.insights[mode].retention
+  if(retention!=null&&plain.length>=5)return mid(plain)*retention/100
+  return mid(group)
+ }
+ const long=typical(rows.filter(v=>durationSec(v)>180),2)
+ const short=typical(rows.filter(v=>durationSec(v)>0&&durationSec(v)<=180),1)
  const band=(base,min,max)=>{
   if(!base)return null
   const step=base*min>=10000000?1000000:base*min>=1000000?100000:base*min>=100000?10000:1000

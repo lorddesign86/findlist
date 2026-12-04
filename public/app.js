@@ -44,7 +44,7 @@ function ads(rows){
 let active, requestId=0, currentDetail, detailId=0
 async function read(params){
   if(location.protocol==='file:') throw new Error('실시간 조회는 Vercel에 배포된 주소에서 사용할 수 있습니다.')
-  const response=await fetch('/api/findlist?'+new URLSearchParams({...params,preview:params.section==='channels'&&previewTier()?(FLPolicy.settings().full[FLPolicy.tiers.indexOf(previewTier())]?'standard':'free'):params.section==='detail'&&previewTier()==='free'&&['fees','budget'].some(f=>FLPolicy.cap(f))?'standard':previewTier()}),{cache:'no-store'})
+  const response=await fetch('/api/findlist?'+new URLSearchParams({...params,preview:params.section==='channels'&&previewTier()?(FLPolicy.settings().full[FLPolicy.tiers.indexOf(previewTier())]?'standard':'free'):params.section==='detail'&&previewTier()==='free'&&['fees','budget','pressure'].some(f=>FLPolicy.cap(f))?'standard':previewTier()}),{cache:'no-store'})
   const result=await response.json()
   if(!response.ok) throw new Error(result.error || '조회에 실패했습니다.')
   return result
@@ -491,6 +491,10 @@ async function comparePage(raw,serial){
   const rows=await Promise.all(ids.map(target=>read({section:'detail',target})))
   if(serial!==requestId)return
   const fields=[['구독자',p=>shortCount(p.subscribers,'명')],['누적 조회수',p=>shortCount(p.views,'회')],['공개 영상',p=>shortCount(p.total,'편')],['최근 게시일',p=>date(p.videos[0]?.date)],['광고 표시 영상',p=>p.videos.filter(x=>x.paid===true).length+'편'],['협업 추천점수',p=>p.ratings?.[0]?.[0]?.value||'—']]
+  for(const m of [0,2,1]){
+   const label=['전체','숏폼','롱폼'][m]
+   fields.push([label+' 조회수 안정성',p=>p.insights?.[m]?.stability==null?'—':p.insights[m].stability+'점'],[label+' 광고 유지율',p=>p.insights?.[m]?.retention==null?'—':p.insights[m].retention+'%'])
+  }
   pageBody(back+'<div class="scroll"><table><thead><tr><th>항목</th>'+rows.map(p=>'<th>'+profile(p,true)+'</th>').join('')+'</tr></thead><tbody>'+fields.map(([label,fn])=>'<tr><td>'+label+'</td>'+rows.map(p=>'<td>'+escapeText(fn(p))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>')
  }catch(err){if(serial===requestId)pageBody(back+'<p>'+escapeText(err.message)+'</p><button id="retry">다시 시도</button>')}
 }
