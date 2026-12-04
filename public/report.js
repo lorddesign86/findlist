@@ -341,6 +341,7 @@ function paintReport(p){
 async function loadReport(){
  try{
   if(!/^UC[\w-]{22}$/.test(targetId))throw Error('채널 주소를 확인해 주세요.')
+  if(previewTier()&&!FLPolicy.allow('detail',targetId)){window.refreshTier=()=>location.reload();reportRoot.innerHTML='<p class="panel">상세 조회 권한 또는 이용 한도를 확인해 주세요. <a href="/studio.html#pricing">요금 안내</a></p>';return}
   const p=await read({section:'detail',target:targetId})
   const tier=previewTier()
   if(!tier){p.premium=false;delete p.audience;delete p.fees}
@@ -355,6 +356,7 @@ async function loadReport(){
   }
   function recordUsage(){
    if(!p.premium)return
+   FLPolicy.take("detail",p.id)
    if(p.videos.some(v=>v.paid===true))FLPolicy.take('clips',p.id)
    if(stored('brands.'+p.id).length)FLPolicy.take('brands',p.id)
    if(p.audience)FLPolicy.take('audience',p.id)
@@ -365,6 +367,7 @@ async function loadReport(){
   paintReport(p)
   window.refreshTier=async()=>{
    const mode=previewTier()
+   if(mode&&!FLPolicy.allow('detail',targetId)){location.reload();return}
    const update=()=>{
     reportRoot.querySelector('.keyCards').outerHTML=keyCards(p)
     switchReport(p,1)

@@ -2,19 +2,23 @@
 <style>*{box-sizing:border-box}body{margin:0;background:#f3f7f6;color:#123d37;font:14px/1.6 system-ui,sans-serif}header{background:#103e37;color:white}main,header div{max-width:1100px;margin:auto;padding:20px}header div,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header b{font-size:23px;letter-spacing:-1px;margin-right:auto}a{color:inherit}h1{font-size:24px;margin:20px 0 4px}p,small{color:#527069}section{overflow:auto;border:1px solid #d5e4de;border-radius:14px;background:white;margin:22px 0}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:15px 12px;text-align:left;border-bottom:1px solid #e1ece7}thead{background:#e6f3ed}select,input,button{font:inherit;color:inherit;background:white;border:1px solid #ccddd6;padding:8px;border-radius:7px}input{width:77px;margin-left:4px}button{cursor:pointer;padding:9px 15px}button:last-child{background:#11654f;color:white}output{margin-left:auto;color:#086047}select:has(option[value="0"]:checked){color:#788780;background:#f6f7f8}</style>
 <header><div><b>findlist　<small style="color:#ace4ce;font-size:13px">관리자 · 테스트</small></b><a href="/#channels">채널 검색 ↗</a><a href="/#budget">예산검색 ↗</a></div></header>
 <main><h1>등급별 기능 관리</h1><p>이 브라우저의 테스트 화면에만 적용됩니다. 다른 탭은 저장 후 새로고침하세요. 비회원은 검색할 수 없습니다.</p>
-<form><section><table><thead></thead><tbody></tbody></table></section>
-<p>월 한도는 매월 1일 한국 시간 기준으로 갱신됩니다. 채널 분석은 같은 채널을 다시 열어도 해당 항목에서 한 번만 계산합니다. 예산검색과 새로 받기는 별도로 계산합니다. 다운로드는 인쇄 창을 열 때 계산합니다.</p>
+<form><h2>요금과 검색 결과</h2><section style="padding:16px"><label>연간 할인율 <input id="discount" type="number" required min="0" max="100"> %</label>　<label>추천 요금제 <select id="pick"><option value="1">스탠다드</option><option value="2">프로</option><option value="3">프로페셔널</option></select></label><table><thead><tr><th>요금제</th><th>월간 가격</th><th>연간 월 환산</th><th>연간 결제액</th><th>채널 검색 결과</th></tr></thead><tbody id="prices"></tbody></table></section><h2>기능별 이용 권한</h2><section><table><thead id="head"></thead><tbody id="rules"></tbody></table></section>
+<p>일 한도는 매일, 월 한도는 매월 1일 한국 시간 기준으로 갱신됩니다. 채널 분석은 상세 화면을 열 때 자료가 있는 항목이 함께 차감됩니다. 각 기간에 같은 채널을 다시 열어도 해당 항목에서 한 번만 계산합니다. 예산검색과 새로 받기는 별도로 계산합니다. 다운로드는 인쇄 창을 열 때 계산합니다.</p>
 <footer><button type="button" id="base">기본값 불러오기</button><button type="button" id="clear">테스트 사용량 초기화</button><output aria-live="polite"></output><button>설정 저장</button></footer></form></main>
-<script src="/policy.js?v=6"></script><script>
+<script src="/policy.js?v=7"></script><script>
 const P=FLPolicy,$=x=>document.querySelector(x)
-$('thead').innerHTML='<tr><th>기능</th>'+P.names.map(n=>'<th>'+n+'</th>').join('')+'</tr>'
-function draw(r){
- $('tbody').innerHTML=Object.entries(P.fields).map(([k,label])=>'<tr><th>'+label+'</th>'+r[k].map((v,i)=>'<td><select aria-label="'+P.names[i]+label+'"><option value="0">잠금</option><option value="-1">무제한</option><option value="1">월 한도</option></select><input type="number" min="1" max="999999" required aria-label="'+P.names[i]+label+' 월 횟수" value="'+(v>0?v:10)+'"></td>').join('')+'</tr>').join('')
- document.querySelectorAll('tbody tr').forEach((tr,j)=>tr.querySelectorAll('select').forEach((s,i)=>{s.value=Math.sign(r[Object.keys(P.fields)[j]][i]);s.onchange=()=>s.nextElementSibling.hidden=s.nextElementSibling.disabled=s.value!=='1';s.onchange()}))
+$('#head').innerHTML='<tr><th>기능</th>'+P.names.map(n=>'<th>'+n+'</th>').join('')+'</tr>'
+function total(){document.querySelectorAll('#prices tr').forEach(tr=>{const v=Math.round(tr.querySelector('input').value*(100-$('#discount').value)/100);tr.cells[2].textContent=v.toLocaleString()+'원';tr.cells[3].textContent=(12*v).toLocaleString()+'원'})}
+function draw(r,c=P.settings()){
+ $('#discount').value=c.discount;$('#pick').value=c.recommended
+ $('#prices').innerHTML=P.names.map((n,i)=>'<tr><th>'+n+'</th><td><input style="width:120px" type="number" required min="0" max="99999999" '+(!i?'readonly':'')+' value="'+c.prices[i]+'"> 원</td><td></td><td></td><td><select><option value="0">4개 + 추천</option><option value="1" '+(c.full[i]?'selected':'')+'>전체</option></select></td></tr>').join('')
+ total()
+ $('#rules').innerHTML=Object.entries(P.fields).map(([k,label])=>'<tr><th>'+label+'</th>'+r[k].map((v,i)=>'<td><select aria-label="'+P.names[i]+label+'"><option value="0">잠금</option><option value="-1">무제한</option><option value="2">일 한도</option><option value="1">월 한도</option></select><input type="number" min="1" max="999999" required aria-label="'+P.names[i]+label+' 월 횟수" value="'+(v>0?v:10)+'"></td>').join('')+'</tr>').join('')
+ document.querySelectorAll('#rules tr').forEach((tr,j)=>tr.querySelectorAll('select').forEach((s,i)=>{s.value=Math.sign(r[Object.keys(P.fields)[j]][i]);if(s.value==='1'&&c.periods[Object.keys(P.fields)[j]]?.[i]==='day')s.value='2';s.onchange=()=>s.nextElementSibling.hidden=s.nextElementSibling.disabled=+s.value<1;s.onchange()}))
 }
 draw(P.rules())
-$('form').oninput=()=>$('output').textContent='저장 전'
-$('#base').onclick=()=>{draw(P.defaults);$('output').textContent='기본값 선택 · 저장 전'}
-$('#clear').onclick=()=>{if(confirm('이번 달 테스트 사용량을 초기화할까요?')){P.reset();$('output').textContent='초기화 완료'}}
-$('form').onsubmit=e=>{e.preventDefault();const r={};document.querySelectorAll('tbody tr').forEach((tr,j)=>r[Object.keys(P.fields)[j]]=Array.from(tr.querySelectorAll('select'),s=>s.value==='1'?+s.nextElementSibling.value:+s.value));P.save(r);$('output').textContent='저장 완료'}
+$('form').oninput=()=>{total();$('output').textContent='저장 전'}
+$('#base').onclick=()=>{draw(P.defaults,P.standard);$('output').textContent='기본값 선택 · 저장 전'}
+$('#clear').onclick=()=>{if(confirm('전체 등급의 테스트 사용량을 초기화할까요?')){P.reset();$('output').textContent='초기화 완료'}}
+$('form').onsubmit=e=>{e.preventDefault();const r={};document.querySelectorAll('#rules tr').forEach((tr,j)=>r[Object.keys(P.fields)[j]]=Array.from(tr.querySelectorAll('select'),s=>Number(s.value)>0?+s.nextElementSibling.value:+s.value));const periods={};document.querySelectorAll('#rules tr').forEach((tr,j)=>periods[Object.keys(P.fields)[j]]=Array.from(tr.querySelectorAll('select'),s=>s.value==='2'?'day':'month'));P.save(r,{periods,prices:Array.from(document.querySelectorAll('#prices input'),x=>+x.value),discount:+$('#discount').value,recommended:+$('#pick').value,full:Array.from(document.querySelectorAll('#prices select'),s=>s.value==='1')});$('output').textContent='저장 완료'}
 </script></html>

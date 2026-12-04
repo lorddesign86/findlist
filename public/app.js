@@ -44,7 +44,7 @@ function ads(rows){
 let active, requestId=0, currentDetail, detailId=0
 async function read(params){
   if(location.protocol==='file:') throw new Error('실시간 조회는 Vercel에 배포된 주소에서 사용할 수 있습니다.')
-  const response=await fetch('/api/findlist?'+new URLSearchParams({...params,preview:params.section==='detail'&&previewTier()==='free'&&['fees','budget'].some(f=>FLPolicy.cap(f))?'standard':previewTier()}),{cache:'no-store'})
+  const response=await fetch('/api/findlist?'+new URLSearchParams({...params,preview:params.section==='channels'&&previewTier()?(FLPolicy.settings().full[FLPolicy.tiers.indexOf(previewTier())]?'standard':'free'):params.section==='detail'&&previewTier()==='free'&&['fees','budget'].some(f=>FLPolicy.cap(f))?'standard':previewTier()}),{cache:'no-store'})
   const result=await response.json()
   if(!response.ok) throw new Error(result.error || '조회에 실패했습니다.')
   return result
@@ -146,8 +146,12 @@ async function render(switching=false){
   $('chips').innerHTML=['q',...fields].filter(k=>active[k]).map(k=>'<button data-clear="'+k+'">'+escapeText(caption(k,active[k]))+' ×</button>').join('')
   if(switching!==true)$('result').innerHTML='<div class="panel">채널 데이터를 불러오는 중입니다…</div>'
   try{
+    const metered=section==='channels'&&previewTier()
+    const token=JSON.stringify(Object.keys(active).sort().filter(k=>!['view','page'].includes(k)&&active[k]).map(k=>[k,active[k]]))
+    if(metered&&!FLPolicy.allow('search',token)){$('result').innerHTML='<p class="panel">검색 권한 또는 이용 한도를 확인해 주세요. <a href="/studio.html#pricing">요금 안내</a></p>';return}
     const data=await read(active),{rows,count,classified}=data
     if(serial!==requestId)return
+    if(metered&&rows?.length)FLPolicy.take('search',token)
     for(const x of $('search').querySelectorAll('input,select,button')){
       if(data.guest&&!x.disabled){x.disabled=true;x.dataset.guestDisabled='1'}
       else if(!data.guest&&x.dataset.guestDisabled){x.disabled=false;delete x.dataset.guestDisabled}
@@ -428,7 +432,7 @@ function budgetPage(serial){
    const sig=JSON.stringify([size,cap,type,category])
    target.hidden=false
    const action=sig===signature?'reroll':'budget'
-   if(!FLPolicy.allow(action)){meter.textContent='이번 달 테스트 횟수를 모두 사용했습니다.';return}
+   if(!FLPolicy.allow(action)){meter.textContent='이용 권한 또는 잔여 횟수를 확인하세요.';return}
    const same=sig===signature
    const found=same?rows.filter(r=>r.pin):[],keep=found.length
    if(keep===size){meter.textContent='새 후보를 받으려면 고정을 해제하세요.';return}
