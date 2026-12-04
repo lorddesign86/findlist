@@ -114,20 +114,39 @@ function ageBand(record){
  const label=j===i+1?['0~19세','13~29세','20~39세','30~49세','40세 이상'][i]:labels[i]+' · '+labels[j]
  return {label,detail:'검색 비중 '+total+'%'}
 }
-function keyCards(p,median){
- const band=ageBand(stored('naver.dist.'+p.id)[0]||{})
- const rows=p.videos,paid=paidRows(rows).length
+const lockIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3" fill="currentColor"/><path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" stroke-width="2" fill="none"/></svg>'
+function keyCards(p){
+ const rows=p.videos,fee=p.fees?.find(Boolean)
  const entries=[
- ['구독자',shortCount(p.subscribers,'명'),'채널 분석',5],
- ['평균 조회수',average(rows,'views'),'영상 성과',2],
- ['조회수 중앙값',shortCount(median,'회'),'영상 성과',2],
- ['주요 관심 연령',band.label,band.detail,3],
- ['광고 표시 영상',paid+'편','협업 내역',1],
- ['누적 조회수',shortCount(p.views,'회'),'공개 영상 '+shortCount(p.total,'편'),5]]
- return '<div class="stats keyCards">'+entries.map(([name,val,detail,target])=>'<button data-jump="'+target+'"><small>'+name+'<i aria-hidden="true">↘</i></small><b>'+esc(val)+'</b></button>').join('')+'</div>'
+ ['구독자',shortCount(p.subscribers,'명'),5],
+ ['평균 조회수',average(rows,'views'),2],
+ ['광고 표시 영상',paidRows(rows).length+'편',1],
+ ['주요 관심 연령',p.premium?ageBand(p.audience||{}).label:'',3],
+ ['예상 광고 단가',fee?feeLabel(fee):'추정 보류',4]]
+ return '<div class="stats keyCards">'+entries.map(([name,val,target],i)=>{
+  const locked=i>=3&&!p.premium
+  return '<button '+(locked?'data-upgrade':'data-jump="'+target+'"')+'><small>'+name+(locked?'':'<i aria-hidden="true">↘</i>')+'</small>'+(locked?'<b class="premiumPill">'+lockIcon+'확인하기</b>':'<b>'+esc(val)+'</b>')+'</button>'
+ }).join('')+'</div>'
+}
+function lockedPane(i){
+ return '<div class="premiumLine"><div><h2>'+(i===3?'주요 관심층':'예상 광고 단가')+'</h2><small>'+(i===3?'성별 · 연령대별 검색 관심도':'브랜디드 · PPL · 숏폼')+'</small></div><button class="premiumPill" data-upgrade>'+lockIcon+'프리미엄으로 확인</button></div>'
+}
+async function memberRequest(data){
+ const r=await fetch('/api/member',{method:'POST',headers:{'Content-Type':'application/json','X-Findlist':'member'},body:JSON.stringify(data)})
+ if(!r.ok)throw Error()
+ location.reload()
+}
+function upgrade(p){
+ showBox('<div class="premiumBox"><small>FINDLIST　 PREMIUM</small><h2>타깃과 광고 예산을 함께 확인하세요</h2><p>주요 관심 연령 · 성별 분포 · 유형별 예상 광고 단가</p><a class="link" href="/studio.html#pricing">요금제 미리보기 →</a>'+(p.signedIn?'<p>현재 활성화된 프리미엄 이용권이 없습니다.</p>':'<form id="memberLogin"><b>기존 회원 로그인</b><input type="email" autocomplete="email" name="email" placeholder="이메일" required><input type="password" autocomplete="current-password" name="password" placeholder="비밀번호" required><button class="primary">로그인</button><small role="status"></small></form>')+'</div>')
+ const form=$('memberLogin')
+ if(form)form.onsubmit=async e=>{
+  e.preventDefault()
+  form.querySelector('button').disabled=true
+  try{await memberRequest(Object.fromEntries(new FormData(form)))}catch{form.querySelector('small').textContent='로그인할 수 없습니다. 계정 정보를 확인해 주세요.';form.querySelector('button').disabled=false}
+ }
 }
 function audience(p,pane){
- const record=stored('naver.dist.'+p.id)[0]||{}
+ const record=p.premium&&p.audience||{}
  const title='<h2>검색 관심층 분석</h2>'
  const groups=demoGroups.map(([,labels],g)=>combined(record,g))
  if(!groups.some(Boolean)){pane.innerHTML=title+'<p class="hint">확인된 검색자 분포가 없습니다.</p>';return}
@@ -152,6 +171,7 @@ async function switchReport(p,i){
   const top=byViews(all).slice(0,5)
   pane.innerHTML='<h2>조회수 상위 영상</h2>'+(top.length?reportRows(p,top):'<p>조회수 정보가 없습니다.</p>')+'<h3>영상 길이별 반응</h3>'+performance([['3분 이하',all.filter(v=>durationSec(v)&&durationSec(v)<=180)],['3분 초과',all.filter(v=>durationSec(v)>180)]])+'<small>길이가 확인된 영상만 포함합니다. 길이만으로 Shorts 여부를 판단하지 않습니다.</small>'
  }
+ if((i===3||i===4)&&!p.premium){pane.innerHTML=lockedPane(i);return}
  if(i===3)return audience(p,pane)
  if(i===4)return quotes(p,pane)
  if(i===5)pane.innerHTML='<h2>채널 누적 실적</h2>'+stats([['구독자',shortCount(p.subscribers,'명')],['공개 영상',shortCount(p.total,'편')],['누적 조회수',shortCount(p.views,'회')],['채널 개설일',date(p.created)]])+'<h3>구독자 성장 추이</h3><p>구독자 기록이 더 쌓이면 주별 변화를 확인할 수 있습니다.</p>'+analysisPanel(p).split('<div class="row">')[0]
@@ -220,6 +240,13 @@ function plotVideos(p,key){
  plot.onmouseleave=()=>show(best)
 }
 function attachReport(p){
+ reportRoot.addEventListener('click',e=>{if(e.target.closest('[data-upgrade]'))upgrade(p)})
+ if(p.signedIn){
+  const out=document.createElement('button')
+  out.textContent='로그아웃'
+  out.onclick=()=>memberRequest({action:'logout'}).catch(()=>alert('로그아웃에 실패했습니다.'))
+  document.querySelector('header').append(out)
+ }
  const buttons=Array.from(document.querySelectorAll('button[data-section]'))
  const panels=sections.map((_,i)=>$('tab-'+i))
  const jump=i=>{history.replaceState(null,'','#tab-'+i);panels[i].scrollIntoView({behavior:'smooth',block:'start'})}
@@ -251,7 +278,7 @@ function attachReport(p){
 function summaryHTML(p){
  const all=p.videos,ads=paidRows(all),plain=all.filter(v=>v.paid===false)
  const recent=all.slice(0,20).reverse(), peak=Math.max(1,...recent.map(v=>v.views||0))
- const record=stored('naver.dist.'+p.id)[0]||{}
+ const record=p.premium&&p.audience||{}
  const demo=demoGroups.map(([title,labels],g)=>{
   const values=combined(record,g)
   return '<div><b>'+title+'</b>'+(values?labels.map((name,i)=>'<div class="paperBar"><span>'+name+'</span><div><i style="width:'+values[i]+'%"></i></div><strong>'+values[i]+'%</strong></div>').join(''):'<p>확인된 자료 없음</p>')+'</div>'
@@ -264,10 +291,10 @@ function summaryHTML(p){
  stats([['구독자',shortCount(p.subscribers,'명')],['영상 평균 조회수',average(all,'views')],['누적 조회수',shortCount(p.views,'회')],['광고 표시 비중',share]])+
  benchmark(p,true)+'<h2>광고 표시 여부별 성과</h2>'+performance([['전체',all],['광고 표시',ads],['표시 없음',plain]])+
  '<h2>영상별 조회수　<small>최근 '+recent.length+'편 · 게시일순　/　진한 색은 광고 표시 영상</small></h2><div class="paperChart">'+recent.map(v=>'<div style="height:'+(v.views?Math.max(2,v.views/peak*100):0)+'%;background:'+(v.paid===true?'#11634f':'#a0cfc1')+'"></div>').join('')+'</div><div class="plotLegend"><small>'+date(recent[0]?.date)+'</small><small>최고 '+shortCount(byViews(recent)[0]?.views,'회')+'</small><small>'+date(recent.at(-1)?.date)+'</small></div>'+
- '<h2>검색 관심층 · '+ageBand(record).label+'　<small>채널명 검색 기준 '+esc(record.day||'')+' · 실제 시청자와 다를 수 있습니다.</small></h2><div class="paperDemo">'+demo+'</div>'+
+ (p.premium? '<h2>검색 관심층 · '+ageBand(record).label+'　<small>채널명 검색 기준 '+esc(record.day||'')+' · 실제 시청자와 다를 수 있습니다.</small></h2><div class="paperDemo">'+demo+'</div>':'')+
  '<h2>대표 영상　<small>광고 표시 영상 중 조회수 1위 우선 · 나머지는 조회수순</small></h2>'+
  (picks.map(v=>'<div class="paperVideo"><small>'+(v.paid===true?'광고 표시':v.paid===false?'표시 없음':'미확인')+'</small><span>'+esc(v.name)+'</span><b>'+shortCount(v.views,'회')+'</b></div>').join('')||'<p>조회수 자료 없음</p>')+
- '<footer>예상 단가　'+['브랜디드','PPL','숏폼'].map((x,i)=>x+' '+feeLabel(p.fees?.[i])).join('　·　')+'</footer>'
+ (p.premium? '<footer>예상 단가　'+['브랜디드','PPL','숏폼'].map((x,i)=>x+' '+feeLabel(p.fees?.[i])).join('　·　')+'</footer>':'<footer>파인리스트 · 채널 리포트</footer>')
 }
 function buildSheet(p){
  let sheet=$('printSheet')
@@ -277,12 +304,10 @@ function buildSheet(p){
 function paintReport(p){
  const rows=p.videos, last=period(p,90), paid=paidRows(rows), best=byViews(rows)[0]
  document.title=p.name+' · 채널 리포트 | 파인리스트'
- const sortedViews=byViews(rows),half=Math.floor(sortedViews.length/2)
- const medianViews=sortedViews.length?(Number(sortedViews[half].views)+Number(sortedViews[(sortedViews.length-1)>>1].views))/2:null
  const back='<a class="link" href="/#channels" id="returnList">← 목록으로</a>'
  reportRoot.innerHTML='<div class="reportTop">'+back+'</div>'+
- '<section class="reportHead"><div>'+profile(p)+'<p>개설 '+date(p.created)+'　·　최근 게시 '+date(rows[0]?.date)+'</p></div><div class="yactions">'+saveButton(p)+collect(p)+'<button id="pdfSummary" title="한 페이지 PDF로 저장"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>다운로드</button><button class="primary" id="proposal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3"/></svg>광고 제안</button></div></section>'+
- keyCards(p,medianViews)+
+ '<section class="reportHead"><div>'+profile(p)+'<p>개설 '+date(p.created)+'　·　최근 게시 '+date(rows[0]?.date)+'</p></div><div class="yactions">'+saveButton(p)+'<button id="pdfSummary" title="한 페이지 PDF로 저장"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>다운로드</button><button class="primary" id="proposal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3"/></svg>광고 제안</button></div></section>'+
+ keyCards(p)+
  '<section class="panel flScores"><div class="dashTitle"><h2>협업 추천 분석</h2><select id="flMode" aria-label="추천 분석 영상 길이"><option>전체 영상</option><option>3분 이하</option><option>3분 초과</option></select></div><div id="flBody">'+scorePanel(p)+'</div></section>'+
  benchmark(p)+overview(p)+
  '<div class="reportGrid"><section class="panel"><h2>최근 90일 업로드 성과</h2>'+performance([['전체',last],['광고 표시',paidRows(last)],['표시 없음',last.filter(v=>v.paid===false)]])+'</section>'+

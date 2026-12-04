@@ -51,7 +51,31 @@ module.exports = async function handler(req, res) {
     if (!result) return res.status(404).json({error:'채널 데이터를 찾을 수 없습니다.'})
     if(section==='detail'&&Array.isArray(result.videos)){
       result.ratings=[0,1,2].map(mode=>scoreData(result,mode))
-      result.fees=estimateFees(result)
+      delete result.fees
+      delete result.audience
+      result.premium=false
+      result.signedIn=false
+      try{
+        const token=req.cookies?.fl_member
+        if(token){
+          const get=async(path,bearer)=>{
+            const r=await fetch(url+path,{headers:{apikey:key,...(bearer?{Authorization:'Bearer '+bearer}:{})},redirect:'error',signal:AbortSignal.timeout(5000)})
+            if(!r.ok)throw Error()
+            return r.json()
+          }
+          const user=await get('/auth/v1/user',token)
+          if(/^[a-f0-9-]{36}$/i.test(user.id)){
+            result.signedIn=true
+            const [member]=await get('/rest/v1/findlist_members?select=premium_until&user_id=eq.'+user.id)
+            if(Date.parse(member?.premium_until)>Date.now()){
+              result.premium=true
+              result.fees=estimateFees(result)
+              const [demo]=await get('/rest/v1/findlist_audience?select=distribution&channel_id=eq.'+q.target)
+              result.audience=demo?.distribution||null
+            }
+          }
+        }
+      }catch{ /* Keep public metrics available if authentication is unavailable. */ }
     }
     res.status(200).json(result)
   } catch {

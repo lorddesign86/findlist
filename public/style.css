@@ -282,3 +282,18 @@ dialog{width:min(1050px,95vw);padding:26px;box-shadow:0 16px 65px #102f3040}
 
 .feeList{margin:12px 0}.feeList>div{display:grid;align-items:center;grid-template-columns:120px 1fr minmax(145px,auto);gap:16px;padding:15px 0;border-bottom:1px solid #e6eee9}.feeList strong{text-align:right;color:#11594c}.feeList>div>div{height:9px;background:#edf2ef;position:relative;border-radius:6px}.feeList i{position:absolute;height:100%;background:#16836c;border-radius:6px}.feeList>div:nth-child(2) i{background:#557cc8}.feeList>div:last-child i{background:#9482c9}
 @media(max-width:650px){.feeList>div{grid-template-columns:1fr auto;gap:10px}.feeList>div>div{grid-row:2;grid-column:1/-1}}
+
+#report .star:after{content:'즐겨찾기'}#report .star[aria-pressed=true]:after{content:'즐겨찾기 해제'}
+#report .meterGrid svg{width:82%;max-width:154px;height:auto;aspect-ratio:180/101;stroke:none}
+#report>.keyCards{grid-template-columns:repeat(5,minmax(0,1fr))}
+#report .keyCards button:nth-child(n+4){background:#f2fbf7;border-color:#bbdfd1}
+#report .keyCards button:nth-child(5) b:not(.premiumPill){font-size:14px}
+#report .premiumPill{display:inline-flex;width:fit-content;align-items:center;justify-content:center;gap:5px;font-size:12px;line-height:1.4;border-radius:8px;color:#08664e;background:white;border:1px solid #65b39c;padding:5px 10px;white-space:nowrap}
+#report .premiumPill svg{width:14px;height:14px}
+#report .keyCards button:hover .premiumPill,#report button.premiumPill:hover{background:#10644e;color:white}
+.premiumLine{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.premiumLine h2{margin:0 0 6px}
+.premiumBox{max-width:480px;margin:auto;padding:18px 8px}.premiumBox>small{color:#10795b;font-weight:800;letter-spacing:2px}.premiumBox h2{margin:12px 0}.premiumBox form{display:grid;gap:10px;margin-top:20px;border-top:1px solid #dae6df;padding-top:18px}
+@media(max-width:1090px){#report .reportHead .yactions{display:grid;grid-template-columns:repeat(2,auto)}}
+@media(max-width:930px){#report>.keyCards{grid-template-columns:repeat(6,minmax(0,1fr))}#report .keyCards button{grid-column:span 2}#report .keyCards button:nth-child(n+4){grid-column:span 3}#report .keyCards button:last-child b{overflow-wrap:anywhere}}
+@media(max-width:520px){#report .keyCards button{padding:8px 5px}#report .keyCards small{font-size:11px}#report .keyCards i{display:none}#report .keyCards b{font-size:14px}#report .reportHead .yactions{width:100%;grid-template-columns:repeat(2,1fr)}}

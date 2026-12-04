@@ -1,6 +1,6 @@
 <!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Findlist · 검색자 분포 수집</title>
 <style>*{box-sizing:border-box}body{background:#f2f6f4;color:#143c37;font:15px/1.6 'Malgun Gothic',sans-serif;margin:0}main{max-width:1100px;margin:auto;padding:25px}section{background:white;padding:20px;border:1px solid #d6e6de;border-radius:16px;margin:14px 0}header,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header b{font:bold 26px Arial;letter-spacing:-1px}a,button,input,textarea{font:inherit;border-radius:8px;padding:8px 12px;border:1px solid #c8ddd4;background:white;color:inherit}button,a{cursor:pointer;text-decoration:none}.primary{background:#12634e;color:white}h2{font-size:18px;margin:0 0 10px}small{color:#56746b}textarea{width:100%}#stage{position:relative;line-height:0}canvas{width:100%;cursor:crosshair}#msg{color:#095d47;background:#e5f6ec;padding:10px;margin:10px 0}table{width:100%;text-align:left}td input{width:82px;padding:6px}#grid{overflow:auto}th{font-size:13px}#list{white-space:pre-line;overflow-wrap:anywhere}#count{margin-left:auto}button:disabled{opacity:.5;cursor:default}#queue{max-height:320px;overflow:auto;margin-top:10px}#queue button{display:grid;grid-template-columns:36px 1fr 1fr 1fr;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid #edf2ef;border-radius:0}#queue button:hover,#queue .active{background:#def4ec}#queue img{width:32px;height:32px;border-radius:50%}select{font:inherit;padding:8px;border-radius:8px}#summary{color:#12634e;font-weight:700}#work{position:sticky;top:0;z-index:1}#batchList{font-weight:bold}#pos{overflow-wrap:anywhere} @media(max-width:700px){#work{position:static}main{padding:8px}}</style>
-<main><header><b>◩ findlist</b>검색자 분포 수집 <span id="count"></span><button id="csv" class="primary">CSV 다운로드</button></header>
+<main><header><b>◩ findlist</b>검색자 분포 수집 <span id="count"></span><button id="toPremium">관심층 등록 SQL 복사</button><button id="csv" class="primary">CSV 다운로드</button></header>
 <section><div class="row"><h2>검색자 분포 미등록 채널</h2><button id="reload">목록 새로고침</button><button id="exportQ">미등록 CSV</button></div>
 <small>현재 사이트에서 조회 가능한 유튜브 채널과 이 브라우저의 기록을 대조합니다. 한 기기 이상에서 성별과 연령이 각각 확인되면 완료로 분류합니다.</small>
 <p id="progress" role="status"></p><div class="row"><select id="filter"><option value="">미등록 전체</option><option>성별 누락</option><option>연령 누락</option><option>보류</option></select><span id="summary"></span></div>
@@ -332,4 +332,19 @@ $('csv').onclick=()=>{
  download([['채널ID','검색어','상태','기록시각 UTC',...['PC','MO','적용 비율'].flatMap(c=>names.map(n=>c+' '+n+' (%)'))],...rows],'findlist-search.csv')
 }
 function download(rows,name){let csv=rows.map(r=>r.map(x=>'"'+(/^[=+@-]/.test(x)?"'":'')+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('toPremium').onclick=async()=>{
+ const rows=[]
+ for(const k of Object.keys(localStorage)){
+  if(!/^fl\.v1\.naver\.dist\.UC[\w-]{22}$/.test(k))continue
+  const v=get(k,[])[0]
+  if(!v)continue
+  const {pc,mobile,day}=v
+  const data=JSON.stringify({pc,mobile,day})
+  if(!/^[\d\s.,:\[\]{}"a-z-]+$/.test(data))continue
+  rows.push("('"+k.split('.').pop()+"','"+data+"'::jsonb)")
+ }
+ if(!rows.length)return alert('등록할 관심층 자료가 없습니다.')
+ const sql='insert into public.findlist_audience(channel_id,distribution) values '+rows.join(',\n')+' on conflict(channel_id) do update set distribution=excluded.distribution;'
+ try{await navigator.clipboard.writeText(sql);alert(rows.length+'개 채널 복사 완료 · Supabase SQL Editor에서 실행하세요.')}catch{alert('클립보드 접근을 확인해 주세요.')}
+}
 </script></html>
